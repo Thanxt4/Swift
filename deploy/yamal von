@@ -1,0 +1,207 @@
+"""
+migrate_history.py
+──────────────────────────────────────────────────────────
+สคริปต์ดึงข้อมูล history จากเซิร์ฟเวอร์ QC เครื่องเก่า
+แล้วนำมารวม (merge) เข้ากับฐานข้อมูล SQLite ของเครื่องปัจจุบัน
+
+วิธีใช้:
+  1. รันสคริปต์นี้ "บนเครื่องที่เป็นเซิร์ฟเวอร์ปัจจุบัน" (เครื่องที่มี
+     ~/QC_Inspection_Results/qc_inspection.db) และต้องอยู่ในวง LAN
+     เดียวกับเครื่องเก่า (172.48.202.66) เพื่อให้ต่อ API เก่าได้
+  2. ปิด/หยุด uvicorn ของเครื่องนี้ก่อนรัน (กันชนกันตอนเขียน DB) — ไม่บังคับ
+     แต่แนะนำเพื่อความปลอดภัยของข้อมูล
+  3. ติดตั้ง requests ถ้ายังไม่มี:  pip install requests
+  4. รัน:  python migrate_history.py
+  5. ดูสรุปผลท้ายสคริปต์ ว่า merge ไปกี่ record, ข้ามกี่ record (ซ้ำ), รูปโหลดสำเร็จกี่รูป
+
+หลักการ dedupe (กันข้อมูลซ้ำถ้ารันสคริปต์ซ้ำ):
+  ใช้คู่ (timestamp, model_used, model_set, potato, peas, carrot,
+  french_bean, barley, sweetpotato, apple, purple_potato, red_rice, total)
+  เป็น "ลายนิ้วมือ" ของ record — ถ้าเครื่องใหม่มี record ที่ตรงกันหมดอยู่แล้ว
+  จะข้าม ไม่ insert ซ้ำ
+──────────────────────────────────────────────────────────
+"""
+import os
+import sqlite3
+import requests
+import threading
+from urllib.parse import urlparse
+
+# ─────────────────────────────────────────
+#  แก้ค่าตรงนี้ให้ตรงกับสภาพแวดล้อมจริง
+# ─────────────────────────────────────────
+OLD_SERVER = "http://172.48.202.66:8080"   # เซิร์ฟเวอร์เก่า (ต้นทาง)
+PAGE_SIZE  = 200                            # จำนวน record ต่อการดึง 1 ครั้ง
+
+# ต้องตรงกับ main.py ของเครื่องปัจจุบัน (ปลายทาง)
+DB_PATH   = os.path.join(os.path.expanduser("~"), "QC_Inspection_Results", "qc_inspection.db")
+SAVE_ROOT = os.path.join(os.path.expanduser("~"), "QC_Inspection_Results")
+DB_TABLE  = "inspection_history"
+
+FINGERPRINT_FIELDS = [
+    "timestamp", "model", "model_set",
+    "potato", "peas", "carrot", "french_bean", "barley",
+    "sweetpotato", "apple", "purple_potato", "red_rice", "total",
+]
+
+_db_lock = threading.Lock()
+
+
+def get_conn():
+    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+
+def fetch_all_old_history():
+    """ดึง history ทั้งหมดจากเซิร์ฟเวอร์เก่าแบบวนหน้า"""
+    all_rows = []
+    offset = 0
+    while True:
+        url = f"{OLD_SERVER}/api/history?limit={PAGE_SIZE}&offset={offset}"
+        r = requests.get(url, timeout=30)
+        r.raise_for_status()
+        rows = r.json()
+        if isinstance(rows, dict) and "error" in rows:
+            raise RuntimeError(f"เซิร์ฟเวอร์เก่าตอบไม่ได้ error: {rows['error']}")
+        if not rows:
+            break
+        all_rows.extend(rows)
+        print(f"  ↳ ดึงแล้ว {len(all_rows)} record (offset={offset})")
+        if len(rows) < PAGE_SIZE:
+            break
+        offset += PAGE_SIZE
+    return all_rows
+
+
+def fetch_detail(record_id: int):
+    """ดึง orig/annot image URL ของ record เดียวจากเซิร์ฟเวอร์เก่า"""
+    url = f"{OLD_SERVER}/api/history/detail?id={record_id}"
+    r = requests.get(url, timeout=30)
+    if r.status_code != 200:
+        return None
+    return r.json()
+
+
+def download_image(url: str, dest_path: str) -> bool:
+    if not url:
+        return False
+    try:
+        r = requests.get(url, timeout=30)
+        if r.status_code != 200 or not r.content:
+            return False
+        os.makedirs(os.path.dirname(dest_path), exist_ok=True)
+        with open(dest_path, "wb") as f:
+            f.write(r.content)
+        return True
+    except Exception as e:
+        print(f"    ⚠️ โหลดรูปไม่สำเร็จ ({url}): {e}")
+        return False
+
+
+def existing_fingerprints(conn) -> set:
+    """สร้างชุด fingerprint ของ record ที่มีอยู่แล้วในเครื่องใหม่ เพื่อกันซ้ำ"""
+    cur = conn.cursor()
+    cur.execute(f"""
+        SELECT timestamp, model_used, model_set, potato, peas, carrot,
+               french_bean, barley, sweetpotato, apple, purple_potato,
+               red_rice, total
+        FROM {DB_TABLE}
+    """)
+    return {tuple(row) for row in cur.fetchall()}
+
+
+def row_fingerprint(row: dict):
+    return tuple(row.get(k) for k in FINGERPRINT_FIELDS)
+
+
+def main():
+    print(f"1) กำลังดึงรายการ history จากเครื่องเก่า: {OLD_SERVER}")
+    old_rows = fetch_all_old_history()
+    print(f"   รวมทั้งหมด {len(old_rows)} record จากเครื่องเก่า\n")
+
+    if not old_rows:
+        print("ไม่พบข้อมูลบนเครื่องเก่า จบการทำงาน")
+        return
+
+    os.makedirs(DB_PATH.rsplit(os.sep, 1)[0], exist_ok=True)
+    conn = get_conn()
+    existing_fp = existing_fingerprints(conn)
+    print(f"2) เครื่องใหม่มี record อยู่แล้ว {len(existing_fp)} รายการ (ใช้กันข้อมูลซ้ำ)\n")
+
+    merged, skipped, img_ok, img_fail = 0, 0, 0, 0
+
+    print("3) เริ่ม merge ทีละ record...")
+    for row in old_rows:
+        fp = row_fingerprint(row)
+        if fp in existing_fp:
+            skipped += 1
+            continue
+
+        detail = fetch_detail(row["id"])
+        orig_local, annot_local = None, None
+
+        if detail:
+            orig_url = detail.get("orig") or ""
+            annot_url = detail.get("annot") or ""
+            if orig_url:
+                fname = os.path.basename(urlparse(orig_url).path) or f"orig_{row['id']}.jpg"
+                dest = os.path.join(SAVE_ROOT, "images", "original", f"migrated_{row['id']}_{fname}")
+                if download_image(orig_url, dest):
+                    orig_local = dest
+                    img_ok += 1
+                else:
+                    img_fail += 1
+            if annot_url:
+                fname = os.path.basename(urlparse(annot_url).path) or f"annot_{row['id']}.jpg"
+                dest = os.path.join(SAVE_ROOT, "images", "annotated", f"migrated_{row['id']}_{fname}")
+                if download_image(annot_url, dest):
+                    annot_local = dest
+                    img_ok += 1
+                else:
+                    img_fail += 1
+
+        with _db_lock:
+            cur = conn.cursor()
+            cur.execute(f"""
+                INSERT INTO {DB_TABLE} (
+                    timestamp, model_used, model_set, confidence,
+                    potato, peas, carrot, french_bean, barley, sweetpotato,
+                    apple, purple_potato, red_rice, total,
+                    orig_image, annot_image, notes,
+                    final_grade, grade_potato, grade_peas, grade_carrot,
+                    grade_french_bean, grade_barley, grade_sweetpotato,
+                    grade_apple, grade_purple_potato, grade_red_rice,
+                    chicken_weight, beef_weight, total_weight,
+                    approved_by, checked_by
+                ) VALUES (?,?,?,?, ?,?,?,?,?,?, ?,?,?,?, ?,?,?, ?,?,?,?, ?,?,?, ?,?,?, ?,?,?, ?,?)
+            """, (
+                row.get("timestamp"), row.get("model"), row.get("model_set"), row.get("conf"),
+                row.get("potato"), row.get("peas"), row.get("carrot"), row.get("french_bean"),
+                row.get("barley"), row.get("sweetpotato"), row.get("apple"),
+                row.get("purple_potato"), row.get("red_rice"), row.get("total"),
+                orig_local, annot_local, row.get("notes"),
+                row.get("final_grade"), row.get("grade_potato"), row.get("grade_peas"),
+                row.get("grade_carrot"), row.get("grade_french_bean"), row.get("grade_barley"),
+                row.get("grade_sweetpotato"), row.get("grade_apple"), row.get("grade_purple_potato"),
+                row.get("grade_red_rice"),
+                row.get("chicken_weight"), row.get("beef_weight"), row.get("total_weight"),
+                row.get("approved_by"), row.get("checked_by"),
+            ))
+            conn.commit()
+        merged += 1
+        existing_fp.add(fp)
+        if merged % 20 == 0:
+            print(f"   ↳ merge ไปแล้ว {merged} record...")
+
+    conn.close()
+    print("\n─────────────── สรุปผล ───────────────")
+    print(f"  merge สำเร็จ   : {merged} record")
+    print(f"  ข้าม (ซ้ำแล้ว)  : {skipped} record")
+    print(f"  โหลดรูปสำเร็จ  : {img_ok}")
+    print(f"  โหลดรูปไม่สำเร็จ: {img_fail}")
+    print("──────────────────────────────────────")
+
+
+if __name__ == "__main__":
+    main()
