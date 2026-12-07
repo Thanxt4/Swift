@@ -6,7 +6,8 @@ QC Inspection System — FastAPI Backend
 ไฟล์ DB: ~/QC_Inspection_Results/qc_inspection.db
 """
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse, FileResponse, StreamingResponse
+from fastapi.responses import JSONResponse, FileResponse, StreamingResponse, RedirectResponse
+import auth
 from fastapi import FastAPI, File, UploadFile, Form, Request, Query
 from typing import Optional, List
 from fastapi.middleware.cors import CORSMiddleware
@@ -387,6 +388,10 @@ try:
     init_db()
 except Exception as e:
     print(f"  ❌ DB init error: {e}")
+try:
+    auth.init_auth(DB_PATH)
+except Exception as e:
+    print(f"  ❌ Auth init error: {e}")
 
 # ─────────────────────────────────────────
 #  LOAD MODELS
@@ -2012,12 +2017,103 @@ def get_model_sets():
     }
 
 
+# ──────────────────────────────────────────────────────
+#  LOGIN / หน้าเลือกส่วนงาน
+#   /login         → หน้า Login
+#   /              → หน้าเมนู (Intermediate / Finished Product)
+#   /intermediate  → Dashboard เดิม (combine.html)
+#   /finished      → Finished Product
+# ──────────────────────────────────────────────────────
+_HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _html(name: str):
+    path = os.path.join(_HERE, name)
+    if os.path.exists(path):
+        return FileResponse(path, media_type="text/html",
+                            headers={"Cache-Control": "no-store"})
+    return JSONResponse({"error": f"{name} not found"}, status_code=404)
+
+
+def _current_user(request: Request):
+    return auth.get_session_user(request.cookies.get(auth.SESSION_COOKIE))
+
+
+def _page(request: Request, name: str):
+    """เสิร์ฟหน้า HTML เฉพาะเมื่อ login แล้ว ไม่งั้น redirect ไป /login"""
+    if not _current_user(request):
+        nxt = request.url.path
+        return RedirectResponse(url=f"/login?next={nxt}", status_code=303)
+    return _html(name)
+
+
+@app.get("/logo.png")
+def serve_logo():
+    return FileResponse(os.path.join(_HERE, "logo_transparent.png"), media_type="image/png")
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if _current_user(request):
+        return RedirectResponse(url="/", status_code=303)
+    return _html("login.html")
+
+
+@app.post("/api/login")
+async def api_login(request: Request):
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+    username = str(body.get("username", "")).strip()
+    password = str(body.get("password", ""))
+    user = auth.authenticate(username, password)
+    if not user:
+        return JSONResponse({"error": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"}, status_code=401)
+    token = auth.create_session(user["username"])
+    resp = JSONResponse({"status": "ok", "user": user})
+    resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
+                    max_age=auth.SESSION_HOURS * 3600, path="/")
+    return resp
+
+
+@app.post("/api/logout")
+def api_logout(request: Request):
+    auth.delete_session(request.cookies.get(auth.SESSION_COOKIE))
+    resp = JSONResponse({"status": "logged_out"})
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/logout")
+def logout_page(request: Request):
+    auth.delete_session(request.cookies.get(auth.SESSION_COOKIE))
+    resp = RedirectResponse(url="/login", status_code=303)
+    resp.delete_cookie(auth.SESSION_COOKIE, path="/")
+    return resp
+
+
+@app.get("/api/me")
+def api_me(request: Request):
+    user = _current_user(request)
+    if not user:
+        return JSONResponse({"error": "not logged in"}, status_code=401)
+    return user
+
+
 @app.get("/")
-def serve_dashboard():
-    html_path = os.path.join(os.path.dirname(__file__), "combine.html")
-    if os.path.exists(html_path):
-        return FileResponse(html_path, media_type="text/html")
-    return JSONResponse({"error": "combine.html not found"}, status_code=404)
+def serve_home(request: Request):
+    return _page(request, "home.html")
+
+
+@app.get("/intermediate")
+def serve_intermediate(request: Request):
+    return _page(request, "combine.html")
+
+
+@app.get("/finished")
+def serve_finished(request: Request):
+    return _page(request, "finished.html")
 
 
 if __name__ == "__main__":

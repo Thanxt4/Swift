@@ -29,6 +29,11 @@ header{background:var(--panel);border-bottom:1px solid var(--border);display:fle
 .server-chk{color:var(--muted)}
 .status-dot{width:12px;height:12px;border-radius:50%;background:var(--peas);box-shadow:0 0 10px var(--peas);animation:pulse 2s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.hdr-section{font-family:'JetBrains Mono',monospace;font-size:15px;color:#17aaff;border:1px solid #17aaff;border-radius:5px;padding:5px 12px}
+.hdr-user{font-size:17px;color:var(--muted)}
+.hdr-user b{color:var(--text)}
+.hdr-link{font-size:16px;font-weight:600;color:var(--text);border:1px solid var(--border);border-radius:5px;padding:5px 14px;text-decoration:none}
+.hdr-link:hover{background:var(--hover)}
 #clock{font-family:'JetBrains Mono',monospace;font-size:19px;color:var(--muted)}
 
 /* MAIN TABS */
@@ -441,6 +446,10 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
     </div>
   </div>
   <div class="header-right">
+    <span class="hdr-section">Intermediate Product</span>
+    <span class="hdr-user">ผู้ใช้: <b id="hdr-user-name">…</b></span>
+    <a class="hdr-link" href="/">เมนูหลัก</a>
+    <a class="hdr-link" href="/logout">ออกจากระบบ</a>
     <span id="server-badge" class="server-chk">Connecting…</span>
     <div class="status-dot"></div>
     <span id="clock"></span>
@@ -6567,6 +6576,12 @@ function resetQcPanel(){
   document.getElementById('qc-verdict-text').textContent = '–';
 }
 renderErrorInputSection();
+
+// ── Login: แสดงชื่อผู้ใช้ / ถ้า session หมดอายุให้กลับไปหน้า Login ──
+fetch('/api/me', {credentials:'same-origin'})
+  .then(r => r.ok ? r.json() : Promise.reject())
+  .then(u => { const el=document.getElementById('hdr-user-name'); if(el) el.textContent = u.display_name || u.username; })
+  .catch(() => { location.href = '/login?next=/intermediate'; });
 </script>
 
 <!-- ── RECORD DETAIL POPUP ── -->

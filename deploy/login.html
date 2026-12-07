@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>เข้าสู่ระบบ — QC Inspection System</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&family=Noto+Sans+Thai:wght@400;600;700&display=swap" rel="stylesheet"/>
+<style>
+:root{--bg:#0d1117;--panel:#161b22;--card:#1c2333;--border:#30363d;--text:#e6edf3;--muted:#7d8590;--accent:#2ea043;--err:#e74c3c}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Rajdhani','Noto Sans Thai',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.card{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--border);border-radius:10px;padding:36px 34px 30px}
+.brand{display:flex;flex-direction:column;align-items:center;gap:10px;margin-bottom:28px;text-align:center}
+.brand img{width:76px;height:76px;object-fit:contain}
+.brand-title{font-size:28px;font-weight:700;letter-spacing:2px;text-transform:uppercase}
+.brand-sub{font-size:15px;color:var(--muted);font-family:'JetBrains Mono',monospace}
+label{display:block;font-size:15px;font-weight:600;letter-spacing:1px;color:var(--muted);margin:0 0 6px}
+input{width:100%;font:inherit;font-size:18px;color:var(--text);background:var(--card);border:1px solid var(--border);border-radius:6px;padding:11px 14px;margin-bottom:18px;outline:none}
+input:focus{border-color:var(--accent)}
+button{width:100%;font:inherit;font-size:20px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:#fff;background:var(--accent);border:none;border-radius:6px;padding:12px;cursor:pointer}
+button:hover{filter:brightness(1.1)}
+button:disabled{opacity:.6;cursor:wait}
+#msg{min-height:22px;margin-bottom:12px;font-size:16px;color:var(--err);text-align:center}
+</style>
+</head>
+<body>
+<form class="card" id="login-form" autocomplete="on">
+  <div class="brand">
+    <img src="/logo.png" alt="" onerror="this.style.display='none'"/>
+    <div class="brand-title">QC Inspection System</div>
+    <div class="brand-sub">กรุณาเข้าสู่ระบบ</div>
+  </div>
+  <label for="username">ชื่อผู้ใช้ (Username)</label>
+  <input id="username" name="username" autocomplete="username" required autofocus/>
+  <label for="password">รหัสผ่าน (Password)</label>
+  <input id="password" name="password" type="password" autocomplete="current-password" required/>
+  <div id="msg" role="alert"></div>
+  <button type="submit" id="btn">เข้าสู่ระบบ</button>
+</form>
+<script>
+const form = document.getElementById('login-form');
+const msg  = document.getElementById('msg');
+const btn  = document.getElementById('btn');
+
+function nextUrl(){
+  const n = new URLSearchParams(location.search).get('next') || '/';
+  // อนุญาตเฉพาะ path ภายในเว็บนี้
+  return (n.startsWith('/') && !n.startsWith('//')) ? n : '/';
+}
+
+form.addEventListener('submit', async e => {
+  e.preventDefault();
+  msg.textContent = '';
+  btn.disabled = true;
+  try{
+    const r = await fetch('/api/login', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      credentials: 'same-origin',
+      body: JSON.stringify({
+        username: form.username.value.trim(),
+        password: form.password.value
+      })
+    });
+    const d = await r.json().catch(() => ({}));
+    if(!r.ok){ msg.textContent = d.error || 'เข้าสู่ระบบไม่สำเร็จ'; return; }
+    location.href = nextUrl();
+  }catch(err){
+    msg.textContent = 'เชื่อมต่อ server ไม่ได้';
+  }finally{
+    btn.disabled = false;
+  }
+});
+</script>
+</body>
+</html>
