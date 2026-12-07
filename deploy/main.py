@@ -396,27 +396,34 @@ except Exception as e:
 # ─────────────────────────────────────────
 #  LOAD MODELS
 # ─────────────────────────────────────────
-print("Loading YOLO models…")
+# โหลด + warmup ทุกโมเดลพร้อมกัน (ขนานกัน) แทนการทำทีละตัว → เปิด server เร็วขึ้น
+_t0 = time.time()
+print(f"Loading + warming up {len(MODEL_CONFIGS)} YOLO models (parallel)…")
 models = {}
-for name, cfg in MODEL_CONFIGS.items():
-    try:
-        models[name] = YOLO(cfg["path"])
-        print(f"  ✅ {name}")
-    except Exception as e:
-        print(f"  ❌ {name}: {e}")
-
-# ─────────────────────────────────────────
-#  WARMUP  (รัน dummy inference 1 ครั้ง)
-# ─────────────────────────────────────────
-print("Warming up models…")
 _dummy = np.zeros((640, 640, 3), dtype=np.uint8)
-for _name, _model in models.items():
+
+def _load_and_warmup(name, cfg):
+    t = time.time()
+    m = YOLO(cfg["path"])
     try:
-        _model.predict(source=_dummy, conf=0.5, verbose=False)
-        print(f"  🔥 {_name} ready")
+        m.predict(source=_dummy, conf=0.5, verbose=False)   # warmup 1 ครั้ง
     except Exception as e:
-        print(f"  ⚠️  warmup failed for {_name}: {e}")
+        print(f"  ⚠️  warmup failed for {name}: {e}")
+    return name, m, time.time() - t
+
+_workers = int(os.environ.get("QC_LOAD_WORKERS", "4"))
+with ThreadPoolExecutor(max_workers=max(1, _workers)) as _ex:
+    _futs = {_ex.submit(_load_and_warmup, n, c): n for n, c in MODEL_CONFIGS.items()}
+    for _f in as_completed(_futs):
+        _n = _futs[_f]
+        try:
+            _name, _model, _sec = _f.result()
+            models[_name] = _model
+            print(f"  ✅ {_name} ready ({_sec:.1f}s)")
+        except Exception as e:
+            print(f"  ❌ {_n}: {e}")
 del _dummy
+print(f"  ⏱  models ready in {time.time() - _t0:.1f}s ({len(models)}/{len(MODEL_CONFIGS)})")
 
 
 # ──────────────────────────────────────────────────────
@@ -2126,6 +2133,15 @@ def serve_finished(request: Request):
 
 
 if __name__ == "__main__":
-    uvicorn.run("main:app", host="0.0.0.0", port=8080, reload=True,
-                timeout_keep_alive=120, limit_max_requests=None,
-                h11_max_incomplete_event_size=104857600)  # 100MB
+    # ไม่ใช้ reload เป็นค่าเริ่มต้น: เพราะ reload=True ทำให้โหลดโมเดลทั้งหมด 2 รอบ
+    # (รอบแรกตอนรัน main.py, รอบสองใน worker ของ reload) → เปิด server ช้าเป็นเท่าตัว
+    # ถ้าต้องการ auto-reload ตอนแก้โค้ด: ตั้ง QC_RELOAD=1 ก่อนรัน
+    _reload = os.environ.get("QC_RELOAD") == "1"
+    _opts = dict(host="0.0.0.0", port=8080,
+                 timeout_keep_alive=120, limit_max_requests=None,
+                 h11_max_incomplete_event_size=104857600)  # 100MB
+    if _reload:
+        uvicorn.run("main:app", reload=True,
+                    reload_dirs=[os.path.dirname(os.path.abspath(__file__))], **_opts)
+    else:
+        uvicorn.run(app, **_opts)   # ใช้ app ที่โหลดโมเดลไว้แล้ว ไม่โหลดซ้ำ
