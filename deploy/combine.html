@@ -2296,9 +2296,17 @@ async function checkServer(){
     const r = await apiFetch(`${API}/api/models`, { signal: AbortSignal.timeout(15000) });
     if(r.ok){
       const d = await r.json();
-      const ok = Object.values(d).filter(v=>v==='loaded').length;
-      badge.textContent = `Server OK · ${ok}/${Object.keys(d).length} models`;
-      badge.className = 'server-ok';
+      const ok      = Object.values(d).filter(v=>v==='loaded').length;
+      const loading = Object.values(d).filter(v=>v==='loading').length;
+      if(loading){
+        // โมเดลยัง warmup อยู่เบื้องหลัง → แสดงความคืบหน้า แล้วเช็กใหม่เร็วๆ
+        badge.textContent = `Warming up · ${ok}/${Object.keys(d).length} models`;
+        badge.className = 'server-chk';
+        setTimeout(checkServer, 3000);
+      }else{
+        badge.textContent = `Server OK · ${ok}/${Object.keys(d).length} models`;
+        badge.className = 'server-ok';
+      }
     } else throw 0;
   }catch{
     badge.textContent = 'Connecting...';

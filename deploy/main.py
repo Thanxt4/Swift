@@ -396,34 +396,61 @@ except Exception as e:
 # ─────────────────────────────────────────
 #  LOAD MODELS
 # ─────────────────────────────────────────
-# โหลด + warmup ทุกโมเดลพร้อมกัน (ขนานกัน) แทนการทำทีละตัว → เปิด server เร็วขึ้น
-_t0 = time.time()
-print(f"Loading + warming up {len(MODEL_CONFIGS)} YOLO models (parallel)…")
+# โหลด + warmup โมเดล "เบื้องหลัง" หลัง server เปิดแล้ว
+#  - หน้าเว็บ / Login ใช้ได้ทันที ไม่ต้องรอโมเดล
+#  - โมเดลแต่ละตัวจะถูกใส่ใน `models` หลัง warmup เสร็จเท่านั้น
+#  - /api/analyze ที่เข้ามาก่อนโมเดลพร้อม จะรอเฉพาะโมเดลที่ต้องใช้
 models = {}
-_dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+_model_ready = {name: threading.Event() for name in MODEL_CONFIGS}   # set เมื่อโหลดเสร็จ (สำเร็จหรือพัง)
+_model_error = {}                                                    # name → error message
+MODEL_WAIT_TIMEOUT = 600  # วินาที: เวลารอสูงสุดของ /api/analyze ถ้าโมเดลยังไม่พร้อม
+
 
 def _load_and_warmup(name, cfg):
     t = time.time()
-    m = YOLO(cfg["path"])
     try:
-        m.predict(source=_dummy, conf=0.5, verbose=False)   # warmup 1 ครั้ง
-    except Exception as e:
-        print(f"  ⚠️  warmup failed for {name}: {e}")
-    return name, m, time.time() - t
-
-_workers = int(os.environ.get("QC_LOAD_WORKERS", "4"))
-with ThreadPoolExecutor(max_workers=max(1, _workers)) as _ex:
-    _futs = {_ex.submit(_load_and_warmup, n, c): n for n, c in MODEL_CONFIGS.items()}
-    for _f in as_completed(_futs):
-        _n = _futs[_f]
+        m = YOLO(cfg["path"])
         try:
-            _name, _model, _sec = _f.result()
-            models[_name] = _model
-            print(f"  ✅ {_name} ready ({_sec:.1f}s)")
+            dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+            m.predict(source=dummy, conf=0.5, verbose=False)   # warmup 1 ครั้ง
         except Exception as e:
-            print(f"  ❌ {_n}: {e}")
-del _dummy
-print(f"  ⏱  models ready in {time.time() - _t0:.1f}s ({len(models)}/{len(MODEL_CONFIGS)})")
+            print(f"  ⚠️  warmup failed for {name}: {e}")
+        models[name] = m
+        print(f"  ✅ {name} ready ({time.time() - t:.1f}s)")
+    except Exception as e:
+        _model_error[name] = str(e)
+        print(f"  ❌ {name}: {e}")
+    finally:
+        _model_ready[name].set()
+
+
+def _load_all_models():
+    t0 = time.time()
+    workers = max(1, int(os.environ.get("QC_LOAD_WORKERS", "4")))
+    print(f"Loading + warming up {len(MODEL_CONFIGS)} YOLO models in background ({workers} at a time)…")
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        for n, c in MODEL_CONFIGS.items():
+            ex.submit(_load_and_warmup, n, c)
+    print(f"  ⏱  models ready in {time.time() - t0:.1f}s ({len(models)}/{len(MODEL_CONFIGS)})")
+
+
+@app.on_event("startup")
+def _start_model_loading():
+    # เริ่มใน process ที่ให้บริการจริงเท่านั้น (ไม่โหลดซ้ำตอนใช้ reload)
+    threading.Thread(target=_load_all_models, name="model-loader", daemon=True).start()
+
+
+async def _wait_models(names) -> None:
+    """รอจนโมเดลที่ระบุโหลดเสร็จ (ไม่บล็อก event loop)"""
+    import asyncio
+    pending = [n for n in names if n in _model_ready and not _model_ready[n].is_set()]
+    if not pending:
+        return
+    print(f"  ⏳ [analyze] waiting for models: {pending}")
+    deadline = time.time() + MODEL_WAIT_TIMEOUT
+    for n in pending:
+        left = max(0.0, deadline - time.time())
+        await asyncio.to_thread(_model_ready[n].wait, left)
 
 
 # ──────────────────────────────────────────────────────
@@ -451,11 +478,13 @@ async def analyze(
     cross_nms_iou: float      = Form(0.50),      # IoU threshold สำหรับ cross-class NMS
 ):
     try:
-        if not models:
-            return JSONResponse({"error": "No models loaded"}, status_code=500)
-
         model_set     = model_set.upper().strip()
         active_models = MODEL_SETS.get(model_set, MODEL_SETS["MI3"])
+
+        # ถ้ายัง warmup ไม่เสร็จ → รอเฉพาะโมเดลของชุดนี้
+        await _wait_models(active_models)
+        if not models:
+            return JSONResponse({"error": "No models loaded"}, status_code=500)
         do_cross_nms  = cross_nms.strip().lower() == "true"
         print(f"  [analyze] model_set={model_set}  active={active_models}  cross_nms={do_cross_nms}  iou={cross_nms_iou}")
 
@@ -2009,7 +2038,11 @@ async def update_history(request: Request):
 
 @app.get("/api/models")
 def get_models():
-    return {name: "loaded" if name in models else "failed" for name in MODEL_CONFIGS}
+    return {
+        name: "loaded" if name in models
+        else ("loading" if not _model_ready[name].is_set() else "failed")
+        for name in MODEL_CONFIGS
+    }
 
 
 @app.get("/api/model_sets")
@@ -2018,6 +2051,7 @@ def get_model_sets():
         set_name: {
             "models": model_list,
             "loaded": [m for m in model_list if m in models],
+            "loading": [m for m in model_list if m in _model_ready and not _model_ready[m].is_set()],
             "count":  len(model_list),
         }
         for set_name, model_list in MODEL_SETS.items()
