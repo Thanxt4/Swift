@@ -2039,11 +2039,15 @@ def _current_user(request: Request):
     return auth.get_session_user(request.cookies.get(auth.SESSION_COOKIE))
 
 
-def _page(request: Request, name: str):
-    """เสิร์ฟหน้า HTML เฉพาะเมื่อ login แล้ว ไม่งั้น redirect ไป /login"""
-    if not _current_user(request):
+def _page(request: Request, name: str, section: str = None):
+    """เสิร์ฟหน้า HTML เฉพาะเมื่อ login แล้ว และมีสิทธิ์เข้าส่วนนั้น"""
+    user = _current_user(request)
+    if not user:
         nxt = request.url.path
         return RedirectResponse(url=f"/login?next={nxt}", status_code=303)
+    if section and not auth.can_access(user, section):
+        # ไม่มีสิทธิ์ → ส่งกลับไปส่วนของตัวเอง
+        return RedirectResponse(url=auth.home_path(user), status_code=303)
     return _html(name)
 
 
@@ -2054,8 +2058,9 @@ def serve_logo():
 
 @app.get("/login")
 def login_page(request: Request):
-    if _current_user(request):
-        return RedirectResponse(url="/", status_code=303)
+    user = _current_user(request)
+    if user:
+        return RedirectResponse(url=auth.home_path(user), status_code=303)
     return _html("login.html")
 
 
@@ -2071,7 +2076,7 @@ async def api_login(request: Request):
     if not user:
         return JSONResponse({"error": "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง"}, status_code=401)
     token = auth.create_session(user["username"])
-    resp = JSONResponse({"status": "ok", "user": user})
+    resp = JSONResponse({"status": "ok", "user": user, "home": auth.home_path(user)})
     resp.set_cookie(auth.SESSION_COOKIE, token, httponly=True, samesite="lax",
                     max_age=auth.SESSION_HOURS * 3600, path="/")
     return resp
@@ -2103,17 +2108,21 @@ def api_me(request: Request):
 
 @app.get("/")
 def serve_home(request: Request):
+    user = _current_user(request)
+    if user and auth.home_path(user) != "/":
+        # user ที่มีสิทธิ์ส่วนเดียว → เข้าส่วนของตัวเองเลย
+        return RedirectResponse(url=auth.home_path(user), status_code=303)
     return _page(request, "home.html")
 
 
 @app.get("/intermediate")
 def serve_intermediate(request: Request):
-    return _page(request, "combine.html")
+    return _page(request, "combine.html", "intermediate")
 
 
 @app.get("/finished")
 def serve_finished(request: Request):
-    return _page(request, "finished.html")
+    return _page(request, "finished.html", "finished")
 
 
 if __name__ == "__main__":

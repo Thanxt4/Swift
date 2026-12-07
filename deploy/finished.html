@@ -34,7 +34,7 @@ p{font-size:19px;color:var(--muted)}
   </div>
   <div class="nav">
     <span>ผู้ใช้: <b id="who">…</b></span>
-    <a href="/">เมนูหลัก</a>
+    <a href="/" id="menu-link" style="display:none">เมนูหลัก</a>
     <a href="/logout">ออกจากระบบ</a>
   </div>
 </header>
@@ -45,7 +45,8 @@ p{font-size:19px;color:var(--muted)}
 <script>
 fetch('/api/me', {credentials:'same-origin'})
   .then(r => r.ok ? r.json() : Promise.reject())
-  .then(u => { document.getElementById('who').textContent = u.display_name || u.username; })
+  .then(u => { document.getElementById('who').textContent = u.display_name || u.username;
+                if(u.role==='admin') document.getElementById('menu-link').style.display=''; })
   .catch(() => { location.href = '/login?next=/finished'; });
 </script>
 </body>

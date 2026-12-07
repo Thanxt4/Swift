@@ -17,10 +17,43 @@ import threading
 SESSION_COOKIE = "qc_session"
 SESSION_HOURS  = 12
 
-# user เริ่มต้น (สร้างให้อัตโนมัติเมื่อยังไม่มี user ในระบบเลย)
-# เปลี่ยนได้ผ่าน environment variable หรือใช้ manage_users.py
-DEFAULT_ADMIN_USER = os.environ.get("QC_ADMIN_USER", "admin")
-DEFAULT_ADMIN_PASS = os.environ.get("QC_ADMIN_PASS", "admin1234")
+# ── user ของแต่ละส่วนงาน (role = ส่วนที่เข้าได้) ──
+#   role "intermediate" → เข้าได้เฉพาะ Intermediate Product
+#   role "finished"     → เข้าได้เฉพาะ Finished Product
+#   role "admin"        → เข้าได้ทุกส่วน
+# เก็บเฉพาะ hash ของรหัสผ่าน (ไม่เก็บรหัสจริงในโค้ด)
+# ถ้าเปลี่ยนรหัสผ่านด้วย manage_users.py แล้ว จะไม่ถูกเขียนทับตอนเปิด server
+DEFAULT_USERS = [
+    ("intermediate-product",
+     "pbkdf2_sha256$c0e0ccc81a48dfa504fc8f7449af3eca$30e1329986182f614b8b85ab7d30c03b4f4ca54bb1d0dfd2e3d3cf0a6bdd8980",
+     "Intermediate Product", "intermediate"),
+    ("finished-product",
+     "pbkdf2_sha256$214ba85eb60018f0594ce033a6e0b1b9$62865bba2c489141a35d366bc31f814889da6e957d98275e33f8ad659b10f3a7",
+     "Finished Product", "finished"),
+]
+
+ROLES = ("intermediate", "finished", "admin")
+
+# ส่วนงานที่แต่ละ role เข้าได้
+SECTION_ROLES = {
+    "intermediate": ("intermediate", "admin"),
+    "finished":     ("finished", "admin"),
+}
+
+
+def can_access(user: dict, section: str) -> bool:
+    return bool(user) and user.get("role") in SECTION_ROLES.get(section, ())
+
+
+def home_path(user: dict) -> str:
+    """หน้าแรกหลัง login: admin → เมนูเลือกส่วน, อื่นๆ → ส่วนของตัวเอง"""
+    role = (user or {}).get("role")
+    if role == "intermediate":
+        return "/intermediate"
+    if role == "finished":
+        return "/finished"
+    return "/"
+
 
 _lock = threading.Lock()
 _db_path = None
@@ -47,7 +80,7 @@ def verify_password(password: str, stored: str) -> bool:
 
 
 def init_auth(db_path: str):
-    """สร้างตาราง users / user_sessions และ admin เริ่มต้น (ถ้ายังไม่มี user)"""
+    """สร้างตาราง users / user_sessions และ user เริ่มต้นของแต่ละส่วน (ถ้ายังไม่มี)"""
     global _db_path
     _db_path = db_path
     os.makedirs(os.path.dirname(db_path) or ".", exist_ok=True)
@@ -69,19 +102,21 @@ def init_auth(db_path: str):
                 expires_at  TEXT NOT NULL
             )
         """)
-        n = conn.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        if n == 0:
-            conn.execute(
-                "INSERT INTO users (username, password_hash, display_name, role) VALUES (?,?,?,?)",
-                (DEFAULT_ADMIN_USER, hash_password(DEFAULT_ADMIN_PASS), "Administrator", "admin"),
+        for username, pw_hash, display, role in DEFAULT_USERS:
+            cur = conn.execute(
+                "INSERT OR IGNORE INTO users (username, password_hash, display_name, role) VALUES (?,?,?,?)",
+                (username, pw_hash, display, role),
             )
-            print(f"  🔐 Auth: created default user '{DEFAULT_ADMIN_USER}' (กรุณาเปลี่ยนรหัสผ่าน)")
+            if cur.rowcount:
+                print(f"  🔐 Auth: created user '{username}' ({role})")
         conn.commit()
         conn.close()
     print("  ✅ Auth: ready")
 
 
-def create_user(username: str, password: str, display_name: str = None, role: str = "user"):
+def create_user(username: str, password: str, display_name: str = None, role: str = "intermediate"):
+    if role not in ROLES:
+        raise ValueError(f"role must be one of {ROLES}")
     with _lock:
         conn = _conn()
         conn.execute(

@@ -42,10 +42,10 @@ const form = document.getElementById('login-form');
 const msg  = document.getElementById('msg');
 const btn  = document.getElementById('btn');
 
-function nextUrl(){
-  const n = new URLSearchParams(location.search).get('next') || '/';
+function nextUrl(home){
+  const n = new URLSearchParams(location.search).get('next') || home || '/';
   // อนุญาตเฉพาะ path ภายในเว็บนี้
-  return (n.startsWith('/') && !n.startsWith('//')) ? n : '/';
+  return (n.startsWith('/') && !n.startsWith('//')) ? n : (home || '/');
 }
 
 form.addEventListener('submit', async e => {
@@ -64,7 +64,7 @@ form.addEventListener('submit', async e => {
     });
     const d = await r.json().catch(() => ({}));
     if(!r.ok){ msg.textContent = d.error || 'เข้าสู่ระบบไม่สำเร็จ'; return; }
-    location.href = nextUrl();
+    location.href = nextUrl(d.home);
   }catch(err){
     msg.textContent = 'เชื่อมต่อ server ไม่ได้';
   }finally{

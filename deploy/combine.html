@@ -448,7 +448,7 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
   <div class="header-right">
     <span class="hdr-section">Intermediate Product</span>
     <span class="hdr-user">ผู้ใช้: <b id="hdr-user-name">…</b></span>
-    <a class="hdr-link" href="/">เมนูหลัก</a>
+    <a class="hdr-link" id="hdr-menu-link" href="/" style="display:none">เมนูหลัก</a>
     <a class="hdr-link" href="/logout">ออกจากระบบ</a>
     <span id="server-badge" class="server-chk">Connecting…</span>
     <div class="status-dot"></div>
@@ -6580,7 +6580,8 @@ renderErrorInputSection();
 // ── Login: แสดงชื่อผู้ใช้ / ถ้า session หมดอายุให้กลับไปหน้า Login ──
 fetch('/api/me', {credentials:'same-origin'})
   .then(r => r.ok ? r.json() : Promise.reject())
-  .then(u => { const el=document.getElementById('hdr-user-name'); if(el) el.textContent = u.display_name || u.username; })
+  .then(u => { const el=document.getElementById('hdr-user-name'); if(el) el.textContent = u.display_name || u.username;
+                const m=document.getElementById('hdr-menu-link'); if(m && u.role==='admin') m.style.display=''; })
   .catch(() => { location.href = '/login?next=/intermediate'; });
 </script>
 

@@ -3,8 +3,9 @@ manage_users.py — จัดการ user สำหรับหน้า Login
 
 ตัวอย่าง:
   python manage_users.py list
-  python manage_users.py add somchai 1234 --name "สมชาย" --role user
-  python manage_users.py passwd admin newpassword
+  python manage_users.py add somchai 1234 --name "สมชาย" --role intermediate
+  (role: intermediate | finished | admin)
+  python manage_users.py passwd intermediate-product newpassword
   python manage_users.py delete somchai
 
 ใช้ DB เดียวกับ main.py (ค่าเริ่มต้น F:\\QC_Inspection_Results\\qc_inspection.db)
@@ -27,7 +28,7 @@ def main():
     a.add_argument("username")
     a.add_argument("password")
     a.add_argument("--name", default=None)
-    a.add_argument("--role", default="user", choices=["user", "admin"])
+    a.add_argument("--role", default="intermediate", choices=list(auth.ROLES))
 
     pw = sub.add_parser("passwd")
     pw.add_argument("username")
@@ -41,7 +42,7 @@ def main():
 
     if args.cmd == "list":
         for u in auth.list_users():
-            print(f"{u['username']:<20} {u['role']:<6} {u['display_name'] or ''}")
+            print(f"{u['username']:<20} {u['role']:<13} {u['display_name'] or ''}")
     elif args.cmd == "add":
         auth.create_user(args.username, args.password, args.name, args.role)
         print(f"saved user '{args.username}'")
