@@ -64,7 +64,7 @@ header{background:var(--panel);border-bottom:1px solid var(--border);display:fle
 .model-radio.MK2-radio.selected{border-color:#c0392b;background:rgba(192,57,43,.08)}
 .model-radio.MH1-radio.selected{border-color:#00bcd4;background:rgba(0,188,212,.08)}
 .model-radio.MF1M-radio.selected{border-color:#ffa726;background:rgba(255,167,38,.08)}
-.model-radio.MP1M-radio.selected{border-color:#66bb6a;background:rgba(102,187,106,.08)}
+.model-radio.MP1-radio.selected{border-color:#66bb6a;background:rgba(102,187,106,.08)}
 .model-radio.MB1-radio.selected{border-color:#26c6da;background:rgba(38,198,218,.08)}
 .model-radio.nobbox-radio.selected{border-color:var(--nobbox);background:rgba(201,209,217,.08)}
 .model-radio input{display:none}
@@ -76,7 +76,7 @@ header{background:var(--panel);border-bottom:1px solid var(--border);display:fle
 .model-radio.MK2-radio.selected .rdot{background:#c0392b;border-color:#c0392b;box-shadow:0 0 6px rgba(192,57,43,.6)}
 .model-radio.MH1-radio.selected .rdot{background:#00bcd4;border-color:#00bcd4;box-shadow:0 0 6px rgba(0,188,212,.6)}
 .model-radio.MF1M-radio.selected .rdot{background:#ffa726;border-color:#ffa726;box-shadow:0 0 6px rgba(255,167,38,.6)}
-.model-radio.MP1M-radio.selected .rdot{background:#66bb6a;border-color:#66bb6a;box-shadow:0 0 6px rgba(102,187,106,.6)}
+.model-radio.MP1-radio.selected .rdot{background:#66bb6a;border-color:#66bb6a;box-shadow:0 0 6px rgba(102,187,106,.6)}
 .model-radio.MB1-radio.selected .rdot{background:#26c6da;border-color:#26c6da;box-shadow:0 0 6px rgba(38,198,218,.6)}
 .model-radio.nobbox-radio.selected .rdot{background:var(--nobbox);border-color:var(--nobbox)}
 .nobbox-separator{height:1px;background:var(--border);margin:4px 0;opacity:0.6}
@@ -160,6 +160,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .placeholder:hover .ph-icon{border-color:var(--peas);color:var(--peas)}
 .ph-text{font-size:15px;font-weight:600}
 .ph-sub{font-size:11px;font-family:'JetBrains Mono',monospace}
+#bbox-label-layer{position:absolute;top:0;left:0;z-index:2;transform-origin:top left;pointer-events:none}
+#drop-zone:not(.has-img) #bbox-label-layer{display:none}
+#bbox-label-toggle{width:auto;flex-shrink:0;padding:0 7px;white-space:nowrap}
+#bbox-label-toggle[aria-pressed="true"]{border-color:var(--peas);color:#95e4ab}
+#bbox-label-toggle:disabled{opacity:.45;cursor:default}
 #result-img{display:none;transform-origin:top left;cursor:crosshair;max-width:none;max-height:none;position:relative;z-index:1}
 .proc-ov{position:absolute;inset:0;background:rgba(13,17,23,.87);display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;z-index:10}
 .proc-ov.on{display:flex}
@@ -357,7 +362,7 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
 .model-list-btn.active-MK2{border-color:#c0392b;color:#c0392b;background:rgba(192,57,43,.08)}
 .model-list-btn.active-MH1{border-color:#00bcd4;color:#00bcd4;background:rgba(0,188,212,.08)}
 .model-list-btn.active-MF1M{border-color:#ffa726;color:#ffa726;background:rgba(255,167,38,.08)}
-.model-list-btn.active-MP1M{border-color:#66bb6a;color:#66bb6a;background:rgba(102,187,106,.08)}
+.model-list-btn.active-MP1{border-color:#66bb6a;color:#66bb6a;background:rgba(102,187,106,.08)}
 .model-list-btn.active-MB1{border-color:#26c6da;color:#26c6da;background:rgba(38,198,218,.08)}
 .model-list-name{flex:1;text-align:left}
 /* ── Model Tabs (kept for JS compat) ── */
@@ -375,7 +380,7 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
 .badge-MK2{background:rgba(192,57,43,.2);color:#c0392b}
 .badge-MH1{background:rgba(0,188,212,.2);color:#00bcd4}
 .badge-MF1M{background:rgba(255,167,38,.2);color:#ffa726}
-.badge-MP1M{background:rgba(102,187,106,.2);color:#66bb6a}
+.badge-MP1{background:rgba(102,187,106,.2);color:#66bb6a}
 .badge-MB1{background:rgba(38,198,218,.2);color:#26c6da}
 
 /* ── QC SPEC PANEL ── */
@@ -482,17 +487,21 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
         </div>
         <!-- Model list (shown below dropdown) -->
         <div class="model-list" id="model-list" style="display:none">
-          <button class="model-list-btn active-mi3" id="tab-mi3-btn" onclick="switchModelTab('mi3')">
-            <span class="model-list-name">MI3</span>
-            <span class="model-tab-badge badge-mi3">3</span>
-          </button>
           <button class="model-list-btn" id="tab-MA2-btn" onclick="switchModelTab('MA2')">
             <span class="model-list-name">MA2</span>
             <span class="model-tab-badge badge-MA2">2</span>
           </button>
+          <button class="model-list-btn" id="tab-MB1-btn" onclick="switchModelTab('MB1')">
+            <span class="model-list-name">MB1</span>
+            <span class="model-tab-badge badge-MB1">2</span>
+          </button>
           <button class="model-list-btn" id="tab-MF1-btn" onclick="switchModelTab('MF1')">
             <span class="model-list-name">MF1</span>
             <span class="model-tab-badge badge-MF1">3</span>
+          </button>
+          <button class="model-list-btn active-mi3" id="tab-mi3-btn" onclick="switchModelTab('mi3')">
+            <span class="model-list-name">MI3</span>
+            <span class="model-tab-badge badge-mi3">3</span>
           </button>
           <button class="model-list-btn" id="tab-MJ2-btn" onclick="switchModelTab('MJ2')">
             <span class="model-list-name">MJ2</span>
@@ -502,21 +511,9 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
             <span class="model-list-name">MK2</span>
             <span class="model-tab-badge badge-MK2">3</span>
           </button>
-          <button class="model-list-btn" id="tab-MB1-btn" onclick="switchModelTab('MB1')">
-            <span class="model-list-name">MB1</span>
-            <span class="model-tab-badge badge-MB1">2</span>
-          </button>
-          <button class="model-list-btn" id="tab-MH1-btn" onclick="switchModelTab('MH1')">
-            <span class="model-list-name">MH1</span>
-            <span class="model-tab-badge badge-MH1">0</span>
-          </button>
-          <button class="model-list-btn" id="tab-MF1M-btn" onclick="switchModelTab('MF1M')">
-            <span class="model-list-name">MF1(Manual)</span>
-            <span class="model-tab-badge badge-MF1M">0</span>
-          </button>
-          <button class="model-list-btn" id="tab-MP1M-btn" onclick="switchModelTab('MP1M')">
+          <button class="model-list-btn" id="tab-MP1-btn" onclick="switchModelTab('MP1')">
             <span class="model-list-name">MP1</span>
-            <span class="model-tab-badge badge-MP1M">0</span>
+            <span class="model-tab-badge badge-MP1">4</span>
           </button>
         </div>
 
@@ -571,8 +568,8 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
         </div>
 
         <!-- MP1M panel — MP1(Manual): ไม่มี detection model เลย ถ่ายรูป 1 ใบ + กรอกน้ำหนักเองทั้งหมด ไม่คิดเกรด -->
-        <div class="model-panel" id="panel-MP1M">
-          <label class="model-radio MP1M-radio"><input type="radio" name="mdl" value="MP1M Capture"/><div class="rdot"></div>Manual Capture (1 Photo + Weight)</label>
+        <div class="model-panel" id="panel-MP1">
+          <label class="model-radio MP1-radio"><input type="radio" name="mdl" value="MP1 All"/><div class="rdot"></div>All Models MP1</label>
         </div>
 
         <!-- MB1 panel — AI auto-count Carrot + Barley (ไม่มีเกรด) -->
@@ -653,87 +650,6 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
 
         <button type="button" id="mf1m-save-btn" onclick="saveMf1mRecord()" disabled
           style="width:100%;padding:10px;background:#ffa726;border:none;border-radius:8px;color:#1a1a1a;font-weight:700;font-size:13px;cursor:pointer;opacity:.5;transition:opacity .15s">SAVE RECORD</button>
-      </div>
-
-      <!-- ── MP1M (Manual) — 1 Photo Capture + Manual Weight — ไม่คิดเกรด ── -->
-      <div class="s-section" id="mp1m-section" style="display:none">
-        <div class="s-label" style="color:#66bb6a">MP1 — Photos + Weight</div>
-
-        <div style="display:flex;flex-direction:column;gap:8px;margin-bottom:10px">
-          <div class="mp1m-photo-row" data-slot="separate" style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:8px">
-            <div style="display:flex;align-items:center;gap:8px">
-              <div id="mp1m-thumb-separate" style="width:48px;height:48px;border-radius:6px;background:var(--panel);border:1px solid var(--border);flex-shrink:0;background-size:cover;background-position:center;display:flex;align-items:center;justify-content:center;font-size:8px;color:var(--muted);text-align:center;line-height:1.2">ไม่มีรูป</div>
-              <div style="flex:1;min-width:0">
-                <div style="font-size:12px;font-weight:600;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">แยกวัตถุดิบ (Separate)</div>
-                <button type="button" class="mp1m-cap-btn" onclick="openMp1mCapture('separate')" style="width:100%;padding:6px;background:var(--panel);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:11px;cursor:pointer">Camera</button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">French Bean (g)</div>
-            <input type="number" id="mp1m-frenchbean-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">Purple Potato (g)</div>
-            <input type="number" id="mp1m-purplepotato-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">Pumpkin (g)</div>
-            <input type="number" id="mp1m-pumpkin-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">Brown Rice (g)</div>
-            <input type="number" id="mp1m-brownrice-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">ไก่ / Chicken Fillet (g)</div>
-            <input type="number" id="mp1m-chicken-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-          <div>
-            <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">เป็ด / Duck Fillet (g)</div>
-            <input type="number" id="mp1m-duck-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:14px;padding:7px 8px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-          </div>
-        </div>
-
-        <div style="margin-bottom:8px">
-          <div style="font-size:10px;color:var(--muted);margin-bottom:3px;font-family:'JetBrains Mono',monospace">น้ำหนักรวม / Total Weight (g)</div>
-          <div style="position:relative">
-            <input type="number" id="mp1m-total-weight" min="0" step="0.01" placeholder="0.00" oninput="onMp1mWeightChange()"
-              style="width:100%;background:var(--card);border:1px solid var(--border);border-radius:6px;color:var(--text);font-family:'JetBrains Mono',monospace;font-size:18px;font-weight:700;padding:9px 48px 9px 12px;outline:none;transition:border-color .15s"
-              onfocus="this.style.borderColor='#66bb6a'" onblur="this.style.borderColor='var(--border)'"/>
-            <span style="position:absolute;right:10px;top:50%;transform:translateY(-50%);font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--muted);pointer-events:none">g</span>
-          </div>
-        </div>
-
-        <div id="mp1m-pct-display" style="display:none;background:var(--card);border:1px solid var(--border);border-radius:7px;padding:10px 12px;margin-bottom:10px">
-          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
-            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--muted);text-transform:uppercase">Chicken % ของน้ำหนักรวม</span>
-            <span id="mp1m-chicken-pct" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:#66bb6a">–</span>
-          </div>
-          <div style="display:flex;align-items:center;justify-content:space-between">
-            <span style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:1px;color:var(--muted);text-transform:uppercase">Duck % ของน้ำหนักรวม</span>
-            <span id="mp1m-duck-pct" style="font-family:'JetBrains Mono',monospace;font-size:13px;font-weight:700;color:#66bb6a">–</span>
-          </div>
-          <div style="font-size:9px;color:var(--muted);margin-top:6px;text-align:center">แสดงสัดส่วนเท่านั้น — MP1</div>
-        </div>
-
-        <button type="button" id="mp1m-save-btn" onclick="saveMp1mRecord()" disabled
-          style="width:100%;padding:10px;background:#66bb6a;border:none;border-radius:8px;color:#0d1a0f;font-weight:700;font-size:13px;cursor:pointer;opacity:.5;transition:opacity .15s">SAVE RECORD</button>
       </div>
 
       <!-- ── MB1 — Chicken / Total Weight (AI auto-count Carrot+Barley, ไม่มีเกรด) ── -->
@@ -821,6 +737,14 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
           <div class="count-grid">
             <div class="count-card carrot"><div class="c-icon"></div><div class="c-lbl">Carrot</div><div class="c-val" id="cv-carrot-MB1">–</div></div>
             <div class="count-card barley"><div class="c-icon"></div><div class="c-lbl">Barley</div><div class="c-val" id="cv-barley-MB1">–</div></div>
+          </div>
+        </div>
+        <div id="counts-MP1" style="display:none">
+          <div class="count-grid">
+            <div class="count-card fbean"><div class="c-lbl">French Bean</div><div class="c-val" id="cv-mp1-french_bean">–</div></div>
+            <div class="count-card"><div class="c-lbl">Purple Potato</div><div class="c-val" id="cv-mp1-purple_potato">–</div></div>
+            <div class="count-card"><div class="c-lbl">Pumpkin</div><div class="c-val" id="cv-mp1-pumpkin">–</div></div>
+            <div class="count-card"><div class="c-lbl">Brown Rice</div><div class="c-val" id="cv-mp1-brown_rice">–</div></div>
           </div>
         </div>
         <div class="total-card">
@@ -1555,6 +1479,8 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
       <div class="img-toolbar">
         <span class="img-info" id="img-info">No image loaded</span>
         <span class="view-badge bbox" id="vbadge-bbox"> BBOX</span>
+        <button type="button" class="zbtn" id="bbox-label-toggle" aria-label="แสดงชื่อคลาสและค่า confidence"
+                aria-pressed="true" onclick="toggleBBoxLabels()" disabled>Labels: ON</button>
         <span class="view-badge mask" id="vbadge-mask"> MASK</span>
         <span class="view-badge orig" id="vbadge-orig"> ORIGINAL</span>
         <div class="zoom-ctrls">
@@ -1576,6 +1502,7 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
             <div class="ph-sub">JPG · PNG · BMP · TIFF</div>
           </div>
           <img id="result-img" alt="Detection Result"/>
+          <canvas id="bbox-label-layer" aria-hidden="true" hidden></canvas>
         </div>
         <div class="proc-ov" id="proc-ov">
           <div class="spinner"></div>
@@ -2140,28 +2067,6 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
   </div>
 </div>
 
-<!-- MP1M SIMPLE CAMERA MODAL — full-frame snapshot, no ROI/crop (ไม่ส่งเข้า AI detection) -->
-<div id="mp1m-cam-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:2100;align-items:center;justify-content:center">
-  <div style="background:var(--panel);border:1px solid var(--border);border-radius:12px;width:520px;max-width:95vw;max-height:92vh;display:flex;flex-direction:column;overflow:hidden">
-    <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--border);flex-shrink:0">
-      <span style="font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700" id="mp1m-cam-title">Camera</span>
-      <button onclick="closeMp1mCapture()" style="background:rgba(255,255,255,.08);border:none;color:#fff;width:28px;height:28px;border-radius:50%;cursor:pointer;font-size:14px;line-height:28px">✕</button>
-    </div>
-    <div style="padding:14px 16px;overflow-y:auto">
-      <select id="mp1m-cam-device" onchange="switchMp1mCamera()"
-        style="width:100%;margin-bottom:10px;background:var(--card);border:1px solid var(--border);color:var(--text);padding:7px;border-radius:6px;font-size:12px"></select>
-      <div style="width:100%;aspect-ratio:4/3;background:#000;border-radius:8px;overflow:hidden;position:relative">
-        <video id="mp1m-cam-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover"></video>
-      </div>
-    </div>
-    <div style="display:flex;gap:10px;padding:14px 16px;border-top:1px solid var(--border);flex-shrink:0">
-      <button onclick="closeMp1mCapture()" style="flex:1;padding:10px;background:rgba(255,255,255,.08);border:1px solid var(--border);border-radius:8px;color:var(--text);cursor:pointer;font-size:13px">ยกเลิก</button>
-      <button id="mp1m-cam-snap-btn" onclick="captureMp1mSnapshot()" disabled
-        style="flex:1;padding:10px;background:#66bb6a;border:none;border-radius:8px;color:#0d1a0f;font-weight:700;cursor:pointer;font-size:13px">Camera</button>
-    </div>
-  </div>
-</div>
-
 <script src="/camera-assets/camera.js"></script>
 <script>
 // Logic ทั้งหมด (API, Camera, Weight calc)
@@ -2267,9 +2172,12 @@ let MF1Result      = null;   // ← NEW: Barley result cache
 let MJ2Result      = null;   // ← NEW: PurplePotato result cache
 let MK2Result      = null;   // ← NEW: RedRice/PurplePotato/FrenchBean result cache
 let MB1Result      = null;   // ← NEW: Carrot/Barley (AI auto-count, ไม่มีเกรด) result cache
+let MP1Result = null;
 let MH1Result      = null;   // ← NEW: No-detection (capture + weight only) result cache
 let lastResult     = null;
 let zoom           = 1;
+let bboxLabelsVisible = true;
+let displayedBBoxLabels = [];
 let hasResult      = false;
 let inputSource    = 'file';
 let activeModelTab = 'mi3';
@@ -2447,20 +2355,25 @@ function switchViewMode(mode){
   m.className = 'pg-dropdown-menu';
   m.id = 'pg-dropdown-menu';
   m.innerHTML = `
-    <div class="pg-dropdown-item pg-model-item active" id="pg-item-mi3" onclick="selectModelFromDropdown('mi3',event)">
-      <span class="pg-item-name">MI3</span>
-      <span class="pg-item-desc">Potato · Peas · Carrot</span>
-      <span class="model-tab-badge badge-mi3">3</span>
-    </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-ma2" onclick="selectModelFromDropdown('MA2',event)">
       <span class="pg-item-name">MA2</span>
       <span class="pg-item-desc">Carrot · French Bean</span>
       <span class="model-tab-badge badge-MA2">2</span>
     </div>
+    <div class="pg-dropdown-item pg-model-item" id="pg-item-mb1" onclick="selectModelFromDropdown('MB1',event)">
+      <span class="pg-item-name">MB1</span>
+      <span class="pg-item-desc">Carrot · Barley</span>
+      <span class="model-tab-badge badge-MB1">2</span>
+    </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-mf1" onclick="selectModelFromDropdown('MF1',event)">
       <span class="pg-item-name">MF1</span>
       <span class="pg-item-desc">Barley · Sweetpotato · Apple</span>
       <span class="model-tab-badge badge-MF1">3</span>
+    </div>
+    <div class="pg-dropdown-item pg-model-item active" id="pg-item-mi3" onclick="selectModelFromDropdown('mi3',event)">
+      <span class="pg-item-name">MI3</span>
+      <span class="pg-item-desc">Potato · Peas · Carrot</span>
+      <span class="model-tab-badge badge-mi3">3</span>
     </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-mj2" onclick="selectModelFromDropdown('MJ2',event)">
       <span class="pg-item-name">MJ2</span>
@@ -2472,25 +2385,10 @@ function switchViewMode(mode){
       <span class="pg-item-desc">Red Rice · Purple Potato · French Bean</span>
       <span class="model-tab-badge badge-MK2">3</span>
     </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mb1" onclick="selectModelFromDropdown('MB1',event)">
-      <span class="pg-item-name">MB1</span>
-      <span class="pg-item-desc">Carrot · Barley</span>
-      <span class="model-tab-badge badge-MB1">2</span>
-    </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mh1" onclick="selectModelFromDropdown('MH1',event)">
-      <span class="pg-item-name">MH1</span>
-      <span class="pg-item-desc">No Detection — Capture + Weight only</span>
-      <span class="model-tab-badge badge-MH1">0</span>
-    </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mf1m" onclick="selectModelFromDropdown('MF1M',event)">
-      <span class="pg-item-name">MF1(Manual)</span>
-      <span class="pg-item-desc"></span>
-      <span class="model-tab-badge badge-MF1M">0</span>
-    </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mp1m" onclick="selectModelFromDropdown('MP1M',event)">
+    <div class="pg-dropdown-item pg-model-item" id="pg-item-mp1" onclick="selectModelFromDropdown('MP1',event)">
       <span class="pg-item-name">MP1</span>
       <span class="pg-item-desc">French Bean · Purple Potato · Pumpkin · Brown Rice</span>
-      <span class="model-tab-badge badge-MP1M">0</span>
+      <span class="model-tab-badge badge-MP1">4</span>
     </div>`;
   document.body.appendChild(m);
 })();
@@ -2502,7 +2400,7 @@ function selectModelFromDropdown(tab, e){
   const activeItem = document.getElementById('pg-item-' + tab.toLowerCase());
   if(activeItem) activeItem.classList.add('active');
   // update button label
-  const labels = {mi3:'MI3',MA2:'MA2',MF1:'MF1',MJ2:'MJ2',MK2:'MK2',MB1:'MB1',MH1:'MH1',MF1M:'MF1(Manual)',MP1M:'MP1'};
+  const labels = {mi3:'MI3',MA2:'MA2',MF1:'MF1',MJ2:'MJ2',MK2:'MK2',MB1:'MB1',MH1:'MH1',MF1M:'MF1(Manual)',MP1:'MP1'};
   document.getElementById('pg-dropdown-label').textContent = 'Appetite Products — ' + (labels[tab]||tab);
   // close dropdown
   document.getElementById('pg-dropdown-menu').classList.remove('open');
@@ -2550,9 +2448,10 @@ document.addEventListener('click', function(e){
 
 function switchModelTab(tab){
   activeModelTab = tab;
+  if(tab==='MP1') setSource('file');
 
   // ── Set active color per model set ──
-  const tabColors = {mi3:'#17aaff', MA2:'#f472b6', MF1:'#f5c518', MJ2:'#8e44ad', MK2:'#c0392b', MB1:'#26c6da', MH1:'#00bcd4', MF1M:'#ffa726', MP1M:'#66bb6a'};
+  const tabColors = {mi3:'#17aaff', MA2:'#f472b6', MF1:'#f5c518', MJ2:'#8e44ad', MK2:'#c0392b', MB1:'#26c6da', MH1:'#00bcd4', MF1M:'#ffa726', MP1:'#66bb6a'};
   const activeColor = tabColors[tab] || '#17aaff';
   document.querySelector('.sidebar').style.setProperty('--active-color', activeColor);
   document.getElementById('pg-dropdown-wrap').style.setProperty('--active-color', activeColor);
@@ -2563,18 +2462,14 @@ function switchModelTab(tab){
   const MF1Btn = document.getElementById('tab-MF1-btn');
   const MJ2Btn = document.getElementById('tab-MJ2-btn');
   const MK2Btn = document.getElementById('tab-MK2-btn');
-  const MH1Btn = document.getElementById('tab-MH1-btn');
-  const MF1MBtn = document.getElementById('tab-MF1M-btn');
-  const MP1MBtn = document.getElementById('tab-MP1M-btn');
+  const MP1Btn = document.getElementById('tab-MP1-btn');
   const MB1Btn = document.getElementById('tab-MB1-btn');
   mi3Btn.className = 'model-list-btn' + (tab==='mi3' ? ' active-mi3' : '');
   MA2Btn.className = 'model-list-btn' + (tab==='MA2' ? ' active-MA2' : '');
   MF1Btn.className = 'model-list-btn' + (tab==='MF1' ? ' active-MF1' : '');
   MJ2Btn.className = 'model-list-btn' + (tab==='MJ2' ? ' active-MJ2' : '');
   MK2Btn.className = 'model-list-btn' + (tab==='MK2' ? ' active-MK2' : '');
-  if(MH1Btn) MH1Btn.className = 'model-list-btn' + (tab==='MH1' ? ' active-MH1' : '');
-  if(MF1MBtn) MF1MBtn.className = 'model-list-btn' + (tab==='MF1M' ? ' active-MF1M' : '');
-  if(MP1MBtn) MP1MBtn.className = 'model-list-btn' + (tab==='MP1M' ? ' active-MP1M' : '');
+  if(MP1Btn) MP1Btn.className = 'model-list-btn' + (tab==='MP1' ? ' active-MP1' : '');
   if(MB1Btn) MB1Btn.className = 'model-list-btn' + (tab==='MB1' ? ' active-MB1' : '');
 
   // ── Show/hide panels ──
@@ -2589,8 +2484,8 @@ function switchModelTab(tab){
   if(panelMH1) panelMH1.classList.toggle('active', tab==='MH1');
   const panelMF1M = document.getElementById('panel-MF1M');
   if(panelMF1M) panelMF1M.classList.toggle('active', tab==='MF1M');
-  const panelMP1M = document.getElementById('panel-MP1M');
-  if(panelMP1M) panelMP1M.classList.toggle('active', tab==='MP1M');
+  const panelMP1 = document.getElementById('panel-MP1');
+  if(panelMP1) panelMP1.classList.toggle('active', tab==='MP1');
 
   // ── Show/hide count sections ──
   document.getElementById('counts-mi3').style.display = tab==='mi3' ? '' : 'none';
@@ -2600,6 +2495,8 @@ function switchModelTab(tab){
   document.getElementById('counts-MK2').style.display = tab==='MK2' ? '' : 'none';
   const countsMB1 = document.getElementById('counts-MB1');
   if(countsMB1) countsMB1.style.display = tab==='MB1' ? '' : 'none';
+
+  document.getElementById('counts-MP1').style.display = tab==='MP1' ? '' : 'none';
 
   // ── QC spec rows ──
   document.getElementById('qc-rows-mi3').style.display = tab==='mi3' ? '' : 'none';
@@ -2640,10 +2537,6 @@ function switchModelTab(tab){
   const mf1mSection = document.getElementById('mf1m-section');
   if(mf1mSection) mf1mSection.style.display = tab==='MF1M' ? '' : 'none';
 
-  // ── Show/hide MP1(Manual) section (1-photo capture + manual weight, no detection, no grading) ──
-  const mp1mSection = document.getElementById('mp1m-section');
-  if(mp1mSection) mp1mSection.style.display = tab==='MP1M' ? '' : 'none';
-
   const firstRadio = document.querySelector(`#panel-${tab} .model-radio`);
   if(firstRadio){
     document.querySelectorAll('.model-radio').forEach(x=>x.classList.remove('selected'));
@@ -2654,20 +2547,19 @@ function switchModelTab(tab){
   updateModelHint();
 
   // ── Restore cached result ──
-  const tabResult = tab==='mi3' ? mi3Result : tab==='MA2' ? MA2Result : tab==='MF1' ? MF1Result : tab==='MJ2' ? MJ2Result : tab==='MK2' ? MK2Result : tab==='MB1' ? MB1Result : (tab==='MF1M' || tab==='MP1M') ? null : MH1Result;
+  const tabResult = tab==='mi3' ? mi3Result : tab==='MA2' ? MA2Result : tab==='MF1' ? MF1Result : tab==='MJ2' ? MJ2Result : tab==='MK2' ? MK2Result : tab==='MB1' ? MB1Result : tab==='MP1' ? MP1Result : tab==='MF1M' ? null : MH1Result;
   if(tab==='MF1M'){
     // MF1M เป็น panel แยกต่างหาก (ถ่ายรูป 3 ใบ + กรอกน้ำหนักเอง) ไม่ใช้ viewport/analyze ปกติ
     lastResult = null; hasResult = false;
     document.getElementById('btn-save').disabled = true;
     setStatus('MF1(Manual) — ถ่ายรูปแยกวัตถุดิบ แล้วกรอกน้ำหนัก', '');
-  } else if(tab==='MP1M'){
-    // MP1M เป็น panel แยกต่างหาก (ถ่ายรูป 1 ใบ + กรอกน้ำหนักเอง) ไม่ใช้ viewport/analyze ปกติ ไม่มีเกรด
-    lastResult = null; hasResult = false;
-    document.getElementById('btn-save').disabled = true;
-    setStatus('MP1 — ถ่ายรูปแยกวัตถุดิบ แล้วกรอกน้ำหนัก', '');
   } else if(tabResult){
     lastResult = tabResult;
     hasResult  = true;
+    if(tabResult.source_file){
+      currentFile = tabResult.source_file;
+      document.getElementById('btn-save').disabled = false;
+    }
     applyModelView();
     updateTiming(tabResult);
     updateAreaPanel(tabResult);
@@ -2706,8 +2598,8 @@ function updateModelHint(){
     hint.innerHTML = 'MH1: No detection models<br>Capture photo + record Chicken / Total Weight only';
   else if(activeModelTab==='MF1M')
     hint.innerHTML = 'MF1(Manual): No detection models<br>Capture 1 photo (Separate) + record weights manually<br>Chicken graded like MF1 (A&gt;67%, B 50–67%, C&lt;50%)';
-  else if(activeModelTab==='MP1M')
-    hint.innerHTML = 'MP1: No detection models<br>French Bean · Purple Potato · Pumpkin · Brown Rice<br>Chicken Fillet + Duck Fillet weight — shows % of total, no grading';
+  else if(activeModelTab==='MP1')
+    hint.innerHTML = 'MP1: French Bean · Purple Potato · Pumpkin · Brown Rice';
   else
     hint.innerHTML = 'MI3: Potato + Peas + Carrot<br>Switch view instantly — no re-run';
 }
@@ -2921,6 +2813,7 @@ async function processFile(file){
   else if(activeModelTab==='MJ2')  { MJ2Result = null; }
   else if(activeModelTab==='MK2')  { MK2Result = null; }
   else if(activeModelTab==='MB1')  { MB1Result = null; }
+  else if(activeModelTab==='MP1')  { MP1Result = null; }
   else                             { MH1Result = null; }
   lastResult = null; hasResult = false;
   resetCounts(); updateAreaPanel(null);
@@ -2950,6 +2843,7 @@ async function processFile(file){
     fd.append('file',          file);
     fd.append('conf',          conf);
     fd.append('model_set',     tabLabel);
+    fd.append('separate_bbox_labels', 'true');
     // ── Cross-class NMS params (backend ที่รองรับจะใช้ค่านี้กรอง overlap ก่อนวาด bbox) ──
     fd.append('cross_nms',     crossNmsEnabled ? 'true' : 'false');
     fd.append('cross_nms_iou', nmsIou.toFixed(2));
@@ -2985,7 +2879,12 @@ async function processFile(file){
     const isMK2 = activeModelTab==='MK2';
     const isMB1 = activeModelTab==='MB1';
 
+    const bboxLabelLayers = new Map();
+    for(const [key, labels] of Object.entries(data.bbox_labels || {})){
+      if(data[key] && labels.length) bboxLabelLayers.set(data[key], labels);
+    }
     const result = {
+      bboxLabelLayers,
       // BBox images — แยก key ตาม model_set เพื่อกัน cross-contamination
       annot_all:          data.annot_all,
       annot_potato:       (!isMA2 && !isMF1 && !isMJ2 && !isMK2 && !isMB1) ? (data.annot_potato      || null) : null,
@@ -3035,7 +2934,10 @@ async function processFile(file){
       // AI Accuracy Target 0.5 — จำนวนชิ้นที่ confidence ต่ำกว่า 0.5 แยกตามวัตถุดิบ
       low_conf:            data.low_conf || {},
       low_conf_threshold:  data.low_conf_threshold ?? 0.4,
+      ...(tabLabel==='MP1' ? {mp1_counts: data.mp1_counts || {},
+        french_bean: data.french_bean || 0, purple_potato: data.purple_potato || 0} : {}),
       // Extras
+      source_file:        file,
       orig_url:          origDataURL,
       model_set:         tabLabel,
       img_total_px:      data.img_total_px || 0,
@@ -3052,6 +2954,7 @@ async function processFile(file){
     else if(activeModelTab==='MJ2') { MJ2Result = result; }
     else if(activeModelTab==='MK2') { MK2Result = result; }
     else if(activeModelTab==='MB1') { MB1Result = result; }
+    else if(activeModelTab==='MP1') { MP1Result = result; }
     else                            { MH1Result = result; }
     lastResult = result;
     hasResult  = true;
@@ -3075,6 +2978,8 @@ async function processFile(file){
       setStatus(`MK2 → RRC:${result.red_rice} PPT:${result.purple_potato_mk2} FBN:${result.french_bean_mk2}  Total:${result.total}  conf=${conf.toFixed(2)}${tStr}`, 'ok');
     } else if(activeModelTab==='MB1') {
       setStatus(`MB1 → CRT:${result.carrot} BRL:${result.barley}  Total:${result.total}  conf=${conf.toFixed(2)}${tStr}`, 'ok');
+    } else if(tabLabel==='MP1') {
+      setStatus(`MP1 → Total: ${result.total} · conf=${conf.toFixed(2)}${tStr}`, 'ok');
     } else {
       setStatus(`MH1 → Photo captured — no detection models  conf=${conf.toFixed(2)}${tStr}`, 'ok');
     }
@@ -3189,13 +3094,18 @@ function applyModelView(){
     document.getElementById('vbadge-mask').style.display = 'inline-flex';
   } else {
     if(bboxB64){
-      showImg('data:image/jpeg;base64,' + bboxB64);
+      showImg('data:image/jpeg;base64,' + bboxB64, lastResult.bboxLabelLayers?.get(bboxB64));
       document.getElementById('vbadge-bbox').style.display = 'inline-flex';
     } else if(lastResult.orig_url){
       // fallback: ภาพต้นฉบับถ้าไม่มี bbox
       showImg(lastResult.orig_url);
       document.getElementById('vbadge-orig').style.display = 'inline-flex';
     }
+  }
+
+  if(activeModelTab==='MP1'){
+    updateCountsFromModel(model,lastResult);
+    return;
   }
 
   // Update counts per tab
@@ -3226,8 +3136,16 @@ function applyModelView(){
   setCountVal('cv-total', total);
 }
 
+const MP1_COUNT_LABELS = {
+  french_bean: 'French Bean', purple_potato: 'Purple Potato', pumpkin: 'Pumpkin', brown_rice: 'Brown Rice',
+};
+
 function updateCountsFromModel(model, r){
-  if(activeModelTab==='mi3'){
+  if(activeModelTab==='MP1'){
+    for(const key of Object.keys(MP1_COUNT_LABELS)){
+      setCountVal('cv-mp1-'+key, r.mp1_counts?.[key] || 0);
+    }
+  } else if(activeModelTab==='mi3'){
     setCountVal('cv-potato', r.potato);
     setCountVal('cv-peas',   r.peas);
     setCountVal('cv-carrot', r.carrot);
@@ -3253,7 +3171,39 @@ function updateCountsFromModel(model, r){
   setCountVal('cv-total', r.total);
 }
 
-function showImg(src){
+function drawBBoxLabels(context, labels, scale=1){
+  context.save();
+  context.scale(scale, scale);
+  context.font = 'bold 13px Arial, sans-serif';
+  context.textBaseline = 'alphabetic';
+  context.lineWidth = 3;
+  context.strokeStyle = '#000';
+  for(const [x, y, label, color] of labels){
+    context.fillStyle = color;
+    context.strokeText(label,x,y);
+    context.fillText(label,x,y);
+  }
+  context.restore();
+}
+
+function updateBBoxLabelVisibility(){
+  const toggle = document.getElementById('bbox-label-toggle');
+  const layer = document.getElementById('bbox-label-layer');
+  const available = displayedBBoxLabels.length > 0;
+  toggle.disabled = !available;
+  toggle.setAttribute('aria-pressed', String(bboxLabelsVisible));
+  toggle.textContent = bboxLabelsVisible ? 'Labels: ON' : 'Labels: OFF';
+  layer.hidden = !available || !bboxLabelsVisible;
+}
+
+function toggleBBoxLabels(){
+  bboxLabelsVisible = !bboxLabelsVisible;
+  updateBBoxLabelVisibility();
+}
+
+function showImg(src, labels=[]){
+  displayedBBoxLabels = [];
+  updateBBoxLabelVisibility();
   const imgEl  = document.getElementById('result-img');
   const dropEl = document.getElementById('drop-zone');
   const phEl   = document.getElementById('ph');
@@ -3264,6 +3214,15 @@ function showImg(src){
     imgEl.style.display = 'block';
     dropEl.classList.add('has-img');
     imgEl.style.transform = `scale(${zoom})`;
+    if(labels.length){
+      const layer = document.getElementById('bbox-label-layer');
+      layer.width = imgEl.naturalWidth;
+      layer.height = imgEl.naturalHeight;
+      layer.style.transform = `scale(${zoom})`;
+      drawBBoxLabels(layer.getContext('2d'), labels);
+      displayedBBoxLabels = labels;
+      updateBBoxLabelVisibility();
+    }
   };
   imgEl.onerror = ()=>{ setStatus('❌ Image render failed', 'err'); };
   imgEl.src = src;
@@ -3274,7 +3233,7 @@ async function saveResult(){
   // ── หา result จาก tab ที่ active อยู่ (fallback ป้องกัน lastResult=null) ──
   const _tab = (activeModelTab || 'mi3');
   const _src = lastResult
-    || (_tab==='mi3' ? mi3Result : _tab==='MA2' ? MA2Result : _tab==='MF1' ? MF1Result : _tab==='MJ2' ? MJ2Result : _tab==='MK2' ? MK2Result : _tab==='MB1' ? MB1Result : MH1Result);
+    || (_tab==='mi3' ? mi3Result : _tab==='MA2' ? MA2Result : _tab==='MF1' ? MF1Result : _tab==='MJ2' ? MJ2Result : _tab==='MK2' ? MK2Result : _tab==='MB1' ? MB1Result : _tab==='MP1' ? MP1Result : MH1Result);
   if(!hasResult || !currentFile || !_src){ toast('No result to save yet.', 'warn'); return; }
 
   const model  = document.querySelector('input[name="mdl"]:checked')?.value || 'All Models';
@@ -3355,16 +3314,16 @@ async function saveResult(){
     const t = el.textContent.trim();
     return (t==='–'||t==='') ? '' : t.replace('Grade ','');
   }
-  const final_grade        = _tab==='MB1' ? '' : (document.getElementById('qc-verdict-text')?.textContent?.trim().replace('Grade ','') || '');
-  const grade_potato        = _tab==='MB1' ? '' : getGradeBadgeText('qc-potato-grade-badge');
-  const grade_peas          = _tab==='MB1' ? '' : getGradeBadgeText(_tab==='MJ2' ? 'qc-peas-mj2-grade-badge' : 'qc-peas-grade-badge');
-  const grade_carrot        = _tab==='MB1' ? '' : getGradeBadgeText(_tab==='MA2' ? 'qc-carrot-ma2-grade-badge' : _tab==='MJ2' ? 'qc-carrot-mj2-grade-badge' : 'qc-carrot-grade-badge');
-  const grade_french_bean   = _tab==='MB1' ? '' : getGradeBadgeText(_tab==='MK2' ? 'qc-fbean-mk2-grade-badge' : 'qc-fbean-grade-badge');
-  const grade_barley        = _tab==='MB1' ? '' : getGradeBadgeText('qc-barley-grade-badge');
-  const grade_sweetpotato   = _tab==='MB1' ? '' : getGradeBadgeText('qc-sweetpotato-grade-badge');
-  const grade_apple         = _tab==='MB1' ? '' : getGradeBadgeText('qc-apple-grade-badge');
-  const grade_purple_potato = _tab==='MB1' ? '' : getGradeBadgeText(_tab==='MK2' ? 'qc-purple-potato-mk2-grade-badge' : 'qc-purple-potato-grade-badge');
-  const grade_red_rice      = _tab==='MB1' ? '' : getGradeBadgeText('qc-red-rice-grade-badge');
+  const final_grade        = (_tab==='MB1' || _tab==='MP1') ? '' : (document.getElementById('qc-verdict-text')?.textContent?.trim().replace('Grade ','') || '');
+  const grade_potato        = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText('qc-potato-grade-badge');
+  const grade_peas          = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText(_tab==='MJ2' ? 'qc-peas-mj2-grade-badge' : 'qc-peas-grade-badge');
+  const grade_carrot        = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText(_tab==='MA2' ? 'qc-carrot-ma2-grade-badge' : _tab==='MJ2' ? 'qc-carrot-mj2-grade-badge' : 'qc-carrot-grade-badge');
+  const grade_french_bean   = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText(_tab==='MK2' ? 'qc-fbean-mk2-grade-badge' : 'qc-fbean-grade-badge');
+  const grade_barley        = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText('qc-barley-grade-badge');
+  const grade_sweetpotato   = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText('qc-sweetpotato-grade-badge');
+  const grade_apple         = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText('qc-apple-grade-badge');
+  const grade_purple_potato = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText(_tab==='MK2' ? 'qc-purple-potato-mk2-grade-badge' : 'qc-purple-potato-grade-badge');
+  const grade_red_rice      = (_tab==='MB1' || _tab==='MP1') ? '' : getGradeBadgeText('qc-red-rice-grade-badge');
 
   // ── น้ำหนัก chicken / beef ──
   const _tabKey = (_tab||'mi3').toUpperCase();
@@ -3379,6 +3338,8 @@ async function saveResult(){
   const total_weight = _getW(_totalId[_tabKey]) || '';
 
   // ✅ FIX: บีบอัด annot_b64 ให้เล็กลงก่อนส่ง เพื่อกัน 400 Bad Request จาก body ใหญ่เกิน
+  const savedLabels = bboxLabelsVisible && !useMask && model !== 'No BBox'
+    ? _src.bboxLabelLayers?.get(saveB64) || [] : [];
   async function compressB64(b64, quality=0.70, maxW=1280){
     if(!b64) return '';
     return new Promise(resolve=>{
@@ -3389,7 +3350,9 @@ async function saveResult(){
         const h = Math.round(img.height * scale);
         const c = document.createElement('canvas');
         c.width=w; c.height=h;
-        c.getContext('2d').drawImage(img,0,0,w,h);
+        const context = c.getContext('2d');
+        context.drawImage(img,0,0,w,h);
+        if(savedLabels.length) drawBBoxLabels(context, savedLabels, scale);
         const dataUrl = c.toDataURL('image/jpeg', quality);
         resolve(dataUrl.split(',')[1] || '');
       };
@@ -3413,6 +3376,7 @@ async function saveResult(){
       id, ts, dateKey, status: 'pending',
       model, model_set: _tab.toUpperCase(), conf,
       potato, peas, carrot, french_bean, barley, sweetpotato, apple, purple_potato, red_rice, total,
+      ...(_tab==='MP1' ? {mp1_counts: _src.mp1_counts} : {}),
       notes, remark, fname: currentFile.name,
       production_line,
       final_grade, grade_potato, grade_peas, grade_carrot, grade_french_bean,
@@ -3530,6 +3494,7 @@ async function approveRecord(id, approverName, checkerName){
     fd.append('annot_b64',        pf.annotB64 || '');
     fd.append('model',            rec.model        || '');
     fd.append('model_set',        rec.model_set    || 'MI3');
+    if(rec.model_set==='MP1') fd.append('mp1_counts', JSON.stringify(rec.mp1_counts || {}));
     fd.append('conf',             String(rec.conf  || 0.4));
     fd.append('potato',           String(rec.potato        || 0));
     fd.append('peas',             String(rec.peas          || 0));
@@ -3650,6 +3615,7 @@ async function approveDayRecords(dateKey){
       fd.append('annot_b64',        pf.annotB64 || '');
       fd.append('model',            rec.model        || '');
       fd.append('model_set',        rec.model_set    || 'MI3');
+      if(rec.model_set==='MP1') fd.append('mp1_counts', JSON.stringify(rec.mp1_counts || {}));
       fd.append('conf',             String(rec.conf  || 0.4));
       fd.append('potato',           String(rec.potato        || 0));
       fd.append('peas',             String(rec.peas          || 0));
@@ -4594,7 +4560,9 @@ function showRecordPopup(id){
       <div style="font-size:11px;color:#aaa">${tsDisp}${r.production_line ? ` &nbsp;•&nbsp; <span style="color:var(--peas);font-weight:700">🏭 ${r.production_line}</span>` : ''}</div>
       <div style="font-size:14px;font-weight:700;margin-top:4px">${r.model||''}&nbsp;<span style="color:${gc(calcDisplayGrade(r))};font-size:22px;font-weight:900">${calcDisplayGrade(r)}</span></div>
     </div>
-    ${rowsHtml}
+    ${r.model_set==='MP1' ? Object.entries(MP1_COUNT_LABELS).map(([key,label]) =>
+      `<div style="display:flex;justify-content:space-between;padding:4px 0"><span>${label}</span><b>${Number(r.mp1_counts?.[key] || 0)}</b></div>`
+    ).join('') : rowsHtml}
     <div style="display:flex;justify-content:space-between;padding:7px 0;border-bottom:2px solid rgba(255,255,255,0.15);margin-bottom:4px">
       <span style="font-weight:700;font-size:12px">TOTAL</span>
       <span style="font-family:'JetBrains Mono',monospace;font-size:14px;font-weight:700">${r.total||0}</span>
@@ -5338,6 +5306,7 @@ function drawMonthlyGroupedBarChart(canvas, categories, series, yLabel){
 function setZoom(z){
   zoom = Math.max(0.1, Math.min(5, z));
   document.getElementById('result-img').style.transform = `scale(${zoom})`;
+  document.getElementById('bbox-label-layer').style.transform = `scale(${zoom})`;
   document.getElementById('zlbl').textContent = Math.round(zoom*100)+'%';
 }
 function fitZoom(){
@@ -5535,6 +5504,9 @@ function setCountVal(id,v){
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 function resetCounts(){
+  displayedBBoxLabels = [];
+  updateBBoxLabelVisibility();
+  for(const key of Object.keys(MP1_COUNT_LABELS)) setCountVal('cv-mp1-'+key,'–');
   ['cv-potato','cv-peas','cv-carrot','cv-carrot-MA2','cv-fbean','cv-barley','cv-sweetpotato','cv-apple','cv-purple-potato','cv-carrot-MJ2','cv-carrot-MB1','cv-barley-MB1','cv-total'].forEach(id=>setCountVal(id,'–'));
 }
 function setLoading(on,txt=''){
@@ -5798,191 +5770,6 @@ function resetMf1mPanel(){
 }
 
 // ══════════════════════════════════════════════════════════════
-// ── MP1(Manual) — 1-Photo Capture (simple, no ROI) + Manual Weight — ไม่คิดเกรด ──
-// ══════════════════════════════════════════════════════════════
-let mp1mPhotos            = { separate: null };  // base64 (no data: prefix)
-let mp1mCamStream         = null;
-let mp1mCamDevices        = [];
-let mp1mCurrentDeviceId   = null;
-let mp1mCaptureTarget     = null;
-const MP1M_SLOT_LABELS = { separate: 'แยกวัตถุดิบ (Separate)' };
-
-async function openMp1mCapture(slot){
-  if(IS_FINISHED){
-    try{
-      const photo = await captureWithWindowsCamera(true);
-      if(photo) storeMp1mSnapshot(slot, await readFileAsDataURL(photo));
-    }catch(error){
-      toast(error.message,'err');
-    }
-    return;
-  }
-  mp1mCaptureTarget = slot;
-  document.getElementById('mp1m-cam-title').textContent = 'Camera — ' + (MP1M_SLOT_LABELS[slot] || slot);
-  document.getElementById('mp1m-cam-overlay').style.display = 'flex';
-  await mp1mEnumDevices();
-  await mp1mStartCamera();
-}
-function closeMp1mCapture(){
-  document.getElementById('mp1m-cam-overlay').style.display = 'none';
-  mp1mStopStream();
-}
-function mp1mStopStream(){
-  if(mp1mCamStream){ mp1mCamStream.getTracks().forEach(t=>t.stop()); mp1mCamStream = null; }
-}
-async function mp1mEnumDevices(){
-  try{ const tmp = await navigator.mediaDevices.getUserMedia({video:true}); tmp.getTracks().forEach(t=>t.stop()); }catch{}
-  const devices = await navigator.mediaDevices.enumerateDevices();
-  mp1mCamDevices = devices.filter(d=>d.kind==='videoinput');
-  const sel = document.getElementById('mp1m-cam-device');
-  sel.innerHTML = mp1mCamDevices.map((d,i)=>`<option value="${d.deviceId}">${d.label||'Camera '+(i+1)}</option>`).join('');
-  if(mp1mCamDevices.length){
-    // ค่าเริ่มต้น: กล้องหลัง (back/rear) ถ้าหาไม่เจอจากชื่อ ใช้ตัวสุดท้ายในลิสต์
-    const backCam = mp1mCamDevices.find(d=>/back|rear|environment|main/i.test(d.label));
-    mp1mCurrentDeviceId = backCam ? backCam.deviceId : mp1mCamDevices[mp1mCamDevices.length-1].deviceId;
-    sel.value = mp1mCurrentDeviceId;
-  }
-}
-async function mp1mStartCamera(deviceId){
-  mp1mStopStream();
-  const id = deviceId || mp1mCurrentDeviceId || undefined;
-  const videoConstraints = id
-    ? { deviceId:{exact:id}, width:{ideal:1920}, height:{ideal:1080} }
-    : { facingMode:{ideal:'environment'}, width:{ideal:1920}, height:{ideal:1080} };
-  try{
-    mp1mCamStream = await navigator.mediaDevices.getUserMedia({ video: videoConstraints });
-    const video = document.getElementById('mp1m-cam-video');
-    video.srcObject = mp1mCamStream;
-    video.onloadedmetadata = ()=>{ video.play(); document.getElementById('mp1m-cam-snap-btn').disabled = false; };
-  }catch(e){ toast(`Camera error: ${e.message}`, 'err'); }
-}
-async function switchMp1mCamera(){
-  mp1mCurrentDeviceId = document.getElementById('mp1m-cam-device').value;
-  await mp1mStartCamera(mp1mCurrentDeviceId);
-}
-function captureMp1mSnapshot(){
-  const video  = document.getElementById('mp1m-cam-video');
-  const canvas = document.createElement('canvas');
-  canvas.width  = video.videoWidth  || 1280;
-  canvas.height = video.videoHeight || 960;
-  canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
-  storeMp1mSnapshot(mp1mCaptureTarget, canvas.toDataURL('image/jpeg', 0.90));
-  closeMp1mCapture();
-}
-
-function storeMp1mSnapshot(slot, dataUrl){
-  mp1mPhotos[slot] = dataUrl.split(',')[1] || '';
-
-  const thumb = document.getElementById(`mp1m-thumb-${slot}`);
-  if(thumb){ thumb.style.backgroundImage = `url(${dataUrl})`; thumb.textContent = ''; }
-  const btn = document.querySelector(`.mp1m-photo-row[data-slot="${slot}"] .mp1m-cap-btn`);
-  if(btn) btn.textContent = 'ถ่ายใหม่';
-
-  updateMp1mSaveEnabled();
-  toast(`Camera "${MP1M_SLOT_LABELS[slot]||slot}" แล้ว ✓`);
-}
-function updateMp1mSaveEnabled(){
-  const allDone = !!mp1mPhotos.separate;
-  const btn = document.getElementById('mp1m-save-btn');
-  if(btn){ btn.disabled = !allDone; btn.style.opacity = allDone ? '1' : '.5'; }
-}
-
-function onMp1mWeightChange(){
-  const chicken = parseFloat(document.getElementById('mp1m-chicken-weight').value) || 0;
-  const duck    = parseFloat(document.getElementById('mp1m-duck-weight').value)    || 0;
-  const total   = parseFloat(document.getElementById('mp1m-total-weight').value)   || 0;
-  const disp       = document.getElementById('mp1m-pct-display');
-  const chkPctEl   = document.getElementById('mp1m-chicken-pct');
-  const duckPctEl  = document.getElementById('mp1m-duck-pct');
-  if(total <= 0 || (chicken <= 0 && duck <= 0)){ disp.style.display = 'none'; return; }
-
-  disp.style.display = 'block';
-  chkPctEl.textContent  = chicken > 0 ? `${(chicken/total*100).toFixed(1)}%` : '–';
-  duckPctEl.textContent = duck    > 0 ? `${(duck/total*100).toFixed(1)}%`    : '–';
-  // หมายเหตุ: แสดงสัดส่วนเท่านั้น ไม่มีการคิดเกรดสำหรับ MP1(Manual)
-}
-
-async function saveMp1mRecord(){
-  if(!mp1mPhotos.separate){
-    toast('กรุณาถ่ายรูปก่อนบันทึก', 'err');
-    return;
-  }
-  const frenchBean   = document.getElementById('mp1m-frenchbean-weight').value?.trim()   || '0';
-  const purplePotato = document.getElementById('mp1m-purplepotato-weight').value?.trim() || '0';
-  const pumpkin      = document.getElementById('mp1m-pumpkin-weight').value?.trim()      || '0';
-  const brownRice    = document.getElementById('mp1m-brownrice-weight').value?.trim()    || '0';
-  const chicken      = document.getElementById('mp1m-chicken-weight').value?.trim()      || '0';
-  const duck         = document.getElementById('mp1m-duck-weight').value?.trim()         || '0';
-  const total        = document.getElementById('mp1m-total-weight').value?.trim()        || '0';
-  const notes        = document.getElementById('notes')?.value?.trim() || '';
-  const remark       = document.getElementById('remark')?.value?.trim() || '';
-  const production_line = document.getElementById('production-line')?.value || '';
-
-  const btn = document.getElementById('mp1m-save-btn');
-  btn.disabled = true;
-  const btnOrigText = btn.textContent;
-  btn.textContent = '⏳ กำลังบันทึก…';
-
-  try{
-    // แปลงรูป "แยกวัตถุดิบ" (separate) เป็นไฟล์ เพื่อส่งเป็น multipart field 'file'
-    const separateBlob = await (await fetch('data:image/jpeg;base64,' + mp1mPhotos.separate)).blob();
-    const separateFile = new File([separateBlob], `mp1m_separate_${Date.now()}.jpg`, { type: 'image/jpeg' });
-
-    const fd = new FormData();
-    fd.append('file',                 separateFile);
-    fd.append('model',                'MP1 Capture');
-    fd.append('model_set',            'MP1M');
-    fd.append('conf',                 '0');
-    fd.append('mp1_french_bean',      frenchBean);
-    fd.append('mp1_purple_potato',    purplePotato);
-    fd.append('mp1_pumpkin',          pumpkin);
-    fd.append('mp1_brown_rice',       brownRice);
-    fd.append('chicken_weight',       chicken);
-    fd.append('duck_weight',          duck);
-    fd.append('total_weight',         total);
-    fd.append('notes',                notes);
-    fd.append('remark',               remark);
-    fd.append('production_line',      production_line);
-    fd.append('client_ts',            new Date().toISOString());
-
-    const resp = await apiFetch(`${API}/api/save`, { method: 'POST', body: fd });
-    if(!resp.ok){
-      const err = await resp.json().catch(()=>({}));
-      throw new Error(err.error || `HTTP ${resp.status}`);
-    }
-    await resp.json();
-    toast('บันทึก MP1 สำเร็จ ✅');
-    setStatus('MP1 → บันทึกสำเร็จ', 'ok');
-    resetMp1mPanel();
-    if(typeof loadHistory === 'function') loadHistory();
-  }catch(e){
-    toast(`บันทึกไม่สำเร็จ: ${e.message}`, 'err');
-    setStatus(`❌ MP1 save error: ${e.message}`, 'err');
-  }finally{
-    btn.textContent = btnOrigText;
-    updateMp1mSaveEnabled();
-  }
-}
-
-function resetMp1mPanel(){
-  mp1mPhotos = { separate: null };
-  ['separate'].forEach(slot=>{
-    const thumb = document.getElementById(`mp1m-thumb-${slot}`);
-    if(thumb){ thumb.style.backgroundImage = ''; thumb.textContent = 'ไม่มีรูป'; }
-    const btn = document.querySelector(`.mp1m-photo-row[data-slot="${slot}"] .mp1m-cap-btn`);
-    if(btn) btn.textContent = 'Camera';
-  });
-  ['mp1m-frenchbean-weight','mp1m-purplepotato-weight','mp1m-pumpkin-weight','mp1m-brownrice-weight',
-   'mp1m-chicken-weight','mp1m-duck-weight','mp1m-total-weight'].forEach(id=>{
-    const el = document.getElementById(id);
-    if(el) el.value = '';
-  });
-  const disp = document.getElementById('mp1m-pct-display');
-  if(disp) disp.style.display = 'none';
-  updateMp1mSaveEnabled();
-}
-
-
 function updateCamInfo(){
   const video=document.getElementById('cam-video');
   const track=camStream?.getVideoTracks()[0];
@@ -6106,7 +5893,7 @@ function runQcCheck(){
   if(activeModelTab === 'MH1'){ resetQcPanel(); return; }
 
   // MB1 — AI auto-count Carrot+Barley but NO grading (design intentionally skips grading here)
-  if(activeModelTab === 'MB1'){ resetQcPanel(); return; }
+  if(activeModelTab === 'MB1' || activeModelTab === 'MP1'){ resetQcPanel(); return; }
 
   // MI3 uses Count Grading — run dedicated function and skip the old % logic
   if(isMI3){ updateMI3CountGrading(); return; }

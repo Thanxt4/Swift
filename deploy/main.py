@@ -17,7 +17,10 @@ import json
 import subprocess
 import sys
 import tempfile
-from local_config import DB_PATH, MODEL_CONFIGS, MODEL_EXTENSIONS, MODEL_SETS, SAVE_ROOT, read_model_selection
+from local_config import (
+    DB_PATH, FINISHED_MODEL_CONFIGS, FINISHED_MODEL_SETS, MODEL_CONFIGS,
+    MODEL_EXTENSIONS, MODEL_SETS, MP1_INGREDIENTS, SAVE_ROOT, read_model_selection,
+)
 from fastapi import APIRouter, Depends, FastAPI, File, UploadFile, Form, Request, Query, HTTPException
 from typing import Literal, Optional, List
 from uuid import UUID, uuid4
@@ -340,6 +343,7 @@ except Exception as e:
 finished_token = finished_inspection.set(True)
 try:
     init_db()
+    _migrate_add_columns([("mp1_counts", "TEXT")])
 except Exception as e:
     print(f"  ❌ Finished DB init error: {e}")
 finally:
@@ -360,6 +364,15 @@ except Exception as e:
 models = {}
 _model_ready = {name: threading.Event() for name in MODEL_CONFIGS}   # set เมื่อโหลดเสร็จ (สำเร็จหรือพัง)
 _model_error = {}                                                    # name → error message
+# Product overrides are used only by Finished Product. Intermediate uses the ingredient weights.
+finished_models = {}
+finished_model_ready = {}
+finished_model_errors = {}
+PRODUCT_LABEL_ALIASES = {
+    "FrenchBean": {"greenbean", "yardlongbean"},
+    "PurplePotato": {"purplesweetpotato"},
+    "RedRice": {"brownrice"},
+}
 MODEL_WAIT_TIMEOUT = 600  # วินาที: เวลารอสูงสุดของ /api/analyze ถ้าโมเดลยังไม่พร้อม
 
 
@@ -388,17 +401,49 @@ def _load_and_warmup(name, path):
         _model_ready[name].set()
 
 
-def _load_all_models():
+def _load_finished_model(code, path):
+    try:
+        if path.suffix.lower() not in MODEL_EXTENSIONS or not path.is_file():
+            raise ValueError("ไฟล์โมเดลไม่มีอยู่หรือไม่ใช่ .pt / .onnx")
+        task = None
+        if path.suffix.lower() == ".onnx":
+            from onnxruntime import InferenceSession
+
+            session = InferenceSession(str(path), providers=["CPUExecutionProvider"])
+            task = session.get_modelmeta().custom_metadata_map.get("task") or "detect"
+            del session
+        model = YOLO(str(path), task=task)
+        dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+        prediction = model.predict(source=dummy, conf=0.5, verbose=False)[0]
+        if prediction.boxes is None:
+            raise ValueError("ใช้ไฟล์โมเดลสำหรับ Detect หรือ Segment")
+        labels = prediction.names
+        normalized = {class_id: re.sub(r"[^a-z0-9]", "", label.casefold())
+                      for class_id, label in labels.items()}
+        owners = {}
+        for ingredient in FINISHED_MODEL_SETS[code]:
+            short = FINISHED_MODEL_CONFIGS[ingredient]["short"]
+            aliases = {short.casefold()} | PRODUCT_LABEL_ALIASES.get(short, set())
+            matches = {class_id: ingredient for class_id, label in normalized.items() if label in aliases}
+            if not matches:
+                raise ValueError(f"โมเดลไม่มีคลาส {short}")
+            owners.update(matches)
+        finished_models[code] = (model, owners)
+        print(f"  ✅ Finished {code} ready")
+    except Exception as exc:
+        finished_model_errors[code] = str(exc)
+        print(f"  ❌ Finished {code}: {exc}")
+    finally:
+        finished_model_ready[code].set()
+
+
+def _load_all_models(selection):
     t0 = time.time()
     workers = max(1, int(os.environ.get("QC_LOAD_WORKERS", "4")))
-    print(f"Loading + warming up {len(MODEL_CONFIGS)} YOLO models in background ({workers} at a time)…")
-    try:
-        selection = read_model_selection()
-    except (OSError, ValueError) as exc:
-        selection = {}
-        print(f"Cannot read model selection: {exc}")
-
+    print(f"Loading + warming up models in background ({workers} at a time)…")
     with ThreadPoolExecutor(max_workers=workers) as ex:
+        for code in finished_model_ready:
+            ex.submit(_load_finished_model, code, Path(selection[code]))
         for name, config in MODEL_CONFIGS.items():
             path = Path(selection.get(name, config["path"]))
             if path.suffix.lower() not in MODEL_EXTENSIONS or not path.is_file():
@@ -406,13 +451,21 @@ def _load_all_models():
                 _model_ready[name].set()
                 continue
             ex.submit(_load_and_warmup, name, path)
-    print(f"  ⏱  models ready in {time.time() - t0:.1f}s ({len(models)}/{len(MODEL_CONFIGS)})")
+    print(f"  ⏱  models ready in {time.time() - t0:.1f}s ({len(models)} ingredient, {len(finished_models)} product)")
 
 
 @app.on_event("startup")
 def _start_model_loading():
-    # เริ่มใน process ที่ให้บริการจริงเท่านั้น (ไม่โหลดซ้ำตอนใช้ reload)
-    threading.Thread(target=_load_all_models, name="model-loader", daemon=True).start()
+    try:
+        selection = read_model_selection()
+    except (OSError, ValueError) as exc:
+        selection = {}
+        print(f"Cannot read model selection: {exc}")
+    finished_model_ready.update({
+        code: threading.Event() for code in FINISHED_MODEL_SETS
+        if selection.get(code)
+    })
+    threading.Thread(target=_load_all_models, args=(selection,), name="model-loader", daemon=True).start()
 
 
 async def _wait_models(names) -> None:
@@ -449,15 +502,30 @@ async def analyze(
     conf:          float      = Form(0.40),
     model_set:     str        = Form("MI3"),
     cross_nms:     str        = Form("true"),    # "true" / "false"
+    separate_bbox_labels: bool = Form(False),
     cross_nms_iou: float      = Form(0.50),      # IoU threshold สำหรับ cross-class NMS
 ):
     try:
         model_set     = model_set.upper().strip()
-        active_models = MODEL_SETS.get(model_set, MODEL_SETS["MI3"])
+        is_finished = finished_inspection.get()
+        separate_labels = is_finished and separate_bbox_labels
+        is_mp1 = is_finished and model_set == "MP1"
+        configs = FINISHED_MODEL_CONFIGS if is_mp1 else MODEL_CONFIGS
+        active_models = (FINISHED_MODEL_SETS if is_finished else MODEL_SETS).get(
+            model_set, MODEL_SETS.get(model_set, MODEL_SETS["MI3"])
+        )
 
-        # ถ้ายัง warmup ไม่เสร็จ → รอเฉพาะโมเดลของชุดนี้
-        await _wait_models(active_models)
-        unavailable = [name for name in active_models if name not in models]
+        product = None
+        product_ready = finished_model_ready.get(model_set) if finished_inspection.get() else None
+        if product_ready is not None:
+            await asyncio.to_thread(product_ready.wait, MODEL_WAIT_TIMEOUT)
+            product = finished_models.get(model_set)
+            unavailable = [finished_model_errors.get(model_set, "กำลังโหลดโมเดล")] if product is None else []
+        elif is_mp1:
+            unavailable = ["ยังไม่ได้เลือกไฟล์โมเดล MP1"]
+        else:
+            await _wait_models(active_models)
+            unavailable = [name for name in active_models if name not in models]
         if unavailable:
             return JSONResponse(
                 {"error": f"{model_set}: โมเดลยังไม่พร้อม ({', '.join(unavailable)}) "
@@ -480,8 +548,8 @@ async def analyze(
         canvas_per = {m: img.copy() for m in active_models}
         boxes_per  = {m: [] for m in active_models}
 
-        # ✅ FIX: init counts ด้วย 0 ทุก model ใน MODEL_CONFIGS
-        counts     = {m: 0 for m in MODEL_CONFIGS}
+        # ✅ FIX: init counts ด้วย 0 ทุก model ใน configs
+        counts     = {m: 0 for m in configs}
         area_stats = {}
 
         t_start     = time.perf_counter()
@@ -496,7 +564,15 @@ async def analyze(
             return m, res, ms
 
         raw_results = {}
-        if active_models:
+        product_classes = None
+        if product is not None:
+            model, product_classes = product
+            t0 = time.perf_counter()
+            results = model.predict(source=img, conf=conf, classes=list(product_classes), verbose=False)
+            elapsed = round((time.perf_counter() - t0) * 1000, 1)
+            for index, name in enumerate(active_models):
+                raw_results[name] = (results, elapsed if index == 0 else 0.0)
+        elif active_models:
             with ThreadPoolExecutor(max_workers=len(active_models)) as ex:
                 futures = {ex.submit(_infer, m): m for m in active_models}
                 for fut in as_completed(futures):
@@ -511,11 +587,13 @@ async def analyze(
             results, elapsed = raw_results[m]
             t_per_model[m]   = elapsed
 
-            cfg       = MODEL_CONFIGS[m]
+            cfg       = configs[m]
             bgr       = hex_to_bgr(cfg["color_hex"])
             boxes_raw = results[0].boxes
 
             for box in boxes_raw:
+                if product_classes is not None and product_classes.get(int(box.cls[0])) != m:
+                    continue
                 coords = box.xyxy[0].cpu().numpy().flatten().astype(int)
                 if len(coords) < 4:
                     continue
@@ -548,21 +626,22 @@ async def analyze(
                 print(f"  [cross_nms] removed {removed} overlapping boxes (iou≥{cross_nms_iou})")
             all_det = kept
 
-        # ── Phase 3: วาด bbox จาก detections ที่เหลือ ───────────────
-        for d in all_det:
-            m    = d["m"]; bgr = d["bgr"]
-            x1, y1, x2, y2 = d["x1"], d["y1"], d["x2"], d["y2"]
-            label = f"{d['short']} {d['conf_val']:.2f}"
-            fs, ft = 0.5, 2
-            ly = y1 - 6 if y1 - 6 > 10 else y1 + int(fs * 28)
-
-            cv2.rectangle(canvas_all,    (x1,y1),(x2,y2), bgr, 2)
-            cv2.putText(canvas_all,      label,(x1,ly), cv2.FONT_HERSHEY_SIMPLEX, fs, (0,0,0), ft+2)
-            cv2.putText(canvas_all,      label,(x1,ly), cv2.FONT_HERSHEY_SIMPLEX, fs, bgr, ft)
-            if m in canvas_per:
-                cv2.rectangle(canvas_per[m], (x1,y1),(x2,y2), bgr, 2)
-                cv2.putText(canvas_per[m],   label,(x1,ly), cv2.FONT_HERSHEY_SIMPLEX, fs, (0,0,0), ft+2)
-                cv2.putText(canvas_per[m],   label,(x1,ly), cv2.FONT_HERSHEY_SIMPLEX, fs, bgr, ft)
+        label_layers = {"annot_all": []}
+        labels_per_model = {name: [] for name in active_models}
+        for detection in all_det:
+            name, color = detection["m"], detection["bgr"]
+            x1, y1, x2, y2 = (detection[key] for key in ("x1", "y1", "x2", "y2"))
+            label = f"{detection['short']} {detection['conf_val']:.2f}"
+            baseline = y1 - 6 if y1 > 16 else y1 + 14
+            for canvas in (canvas_all, canvas_per[name]):
+                cv2.rectangle(canvas, (x1, y1), (x2, y2), color, 2)
+                if not separate_labels:
+                    cv2.putText(canvas, label, (x1, baseline), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 4)
+                    cv2.putText(canvas, label, (x1, baseline), cv2.FONT_HERSHEY_SIMPLEX, 0.5, color, 2)
+            if separate_labels:
+                item = [x1, baseline, label, configs[name]["color_hex"]]
+                label_layers["annot_all"].append(item)
+                labels_per_model[name].append(item)
 
         # ── สรุป counts และ area_stats ────────────────────────────────
         # ✅ FIX: ใช้ short name เป็น key ของ area_stats เพื่อให้ frontend อ่านได้ทุก model_set
@@ -573,7 +652,7 @@ async def analyze(
             boxes_per[m] = [(d["x1"],d["y1"],d["x2"],d["y2"]) for d in dets_m]
             total_model_px = sum(box_px_list)
 
-            short_key = MODEL_CONFIGS[m]["short"]
+            short_key = configs[m]["short"]
             if short_key not in area_stats:
                 area_stats[short_key] = {
                     "count":    0,
@@ -590,13 +669,13 @@ async def analyze(
 
         mask_per = {}
         for m in active_models:
-            bgr = hex_to_bgr(MODEL_CONFIGS[m]["color_hex"])
+            bgr = hex_to_bgr(configs[m]["color_hex"])
             mask_per[m] = make_mask_canvas(img, boxes_per[m], bgr, alpha=0.50)
 
         combined_all = np.zeros((img_h, img_w), dtype=np.uint8)
         colored_all  = np.zeros_like(img)
         for m in active_models:
-            bgr = hex_to_bgr(MODEL_CONFIGS[m]["color_hex"])
+            bgr = hex_to_bgr(configs[m]["color_hex"])
             for (x1, y1, x2, y2) in boxes_per[m]:
                 m_mask = get_contour_mask(img, x1, y1, x2, y2)
                 colored_all[m_mask > 0] = bgr
@@ -605,7 +684,7 @@ async def analyze(
         canvas_g    = cv2.addWeighted(img, 1.0, glow_all, 0.8, 0)
         overlay_all = canvas_g.copy()
         for m in active_models:
-            bgr = hex_to_bgr(MODEL_CONFIGS[m]["color_hex"])
+            bgr = hex_to_bgr(configs[m]["color_hex"])
             for (x1, y1, x2, y2) in boxes_per[m]:
                 m_mask = get_contour_mask(img, x1, y1, x2, y2)
                 overlay_all[m_mask > 0] = bgr
@@ -630,13 +709,17 @@ async def analyze(
         apple         = counts.get("Apple Model", 0)
         purple_potato = counts.get("PurplePotato Model", 0) + counts.get("PurplePotato MK2 Model", 0)
         red_rice      = counts.get("RedRice Model", 0)
-        total         = potato + peas + carrot + french_bean + barley + sweetpotato + apple + purple_potato + red_rice
+        total         = sum(counts.values())
 
         # ✅ FIX: รับ model name หลายตัว — วนหาตัวที่ active จริงใน canvas_per/mask_per
-        def get_annot(*model_names):
+        def get_annot(key, *model_names):
             for name in model_names:
                 if name in canvas_per:
+                    if separate_labels:
+                        label_layers[key] = labels_per_model[name]
                     return encode_img(canvas_per[name])
+            if separate_labels:
+                label_layers[key] = label_layers["annot_all"]
             return encode_img(canvas_all)
 
         def get_mask(*model_names):
@@ -667,21 +750,22 @@ async def analyze(
             "purple_potato":    purple_potato,
             "red_rice":         red_rice,
             "total":            total,
+            **({"mp1_counts": {key: counts[name] for key, name in MP1_INGREDIENTS.items()}} if is_mp1 else {}),
             "low_conf":            low_conf,
             "low_conf_threshold":  LOW_CONF_THRESHOLD,
             "img_width":        img_w,
             "img_height":       img_h,
             "img_total_px":     img_total_px,
             "annot_all":         encode_img(canvas_all),
-            "annot_potato":      get_annot("Potato Model"),
-            "annot_peas":        get_annot("Peas Model"),
-            "annot_carrot":      get_annot("Carrot Model", "Carrot MJ2 Model"),
-            "annot_french_bean": get_annot("French Bean Model", "French Bean MA2 Model"),
-            "annot_barley":      get_annot("Barley Model"),
-            "annot_sweetpotato": get_annot("Sweetpotato Model"),
-            "annot_apple":       get_annot("Apple Model"),
-            "annot_purple_potato": get_annot("PurplePotato Model", "PurplePotato MK2 Model"),
-            "annot_red_rice":    get_annot("RedRice Model"),
+            "annot_potato":      get_annot("annot_potato", "Potato Model"),
+            "annot_peas":        get_annot("annot_peas", "Peas Model"),
+            "annot_carrot":      get_annot("annot_carrot", "Carrot Model", "Carrot MJ2 Model"),
+            "annot_french_bean": get_annot("annot_french_bean", "French Bean Model", "French Bean MA2 Model"),
+            "annot_barley":      get_annot("annot_barley", "Barley Model"),
+            "annot_sweetpotato": get_annot("annot_sweetpotato", "Sweetpotato Model"),
+            "annot_apple":       get_annot("annot_apple", "Apple Model"),
+            "annot_purple_potato": get_annot("annot_purple_potato", "PurplePotato Model", "PurplePotato MK2 Model"),
+            "annot_red_rice":    get_annot("annot_red_rice", "RedRice Model"),
             "mask_all":          encode_img(mask_all),
             "mask_potato":       get_mask("Potato Model"),
             "mask_peas":         get_mask("Peas Model"),
@@ -697,6 +781,7 @@ async def analyze(
             "time_inference_ms": t_inference,
             "time_overhead_ms":  t_overhead,
             "time_per_model_ms": t_per_model,
+            **({"bbox_labels": label_layers} if separate_labels else {}),
         }
 
     except Exception as e:
@@ -716,6 +801,7 @@ async def save_result(
     model:       str        = Form("All Models"),
     model_set:   str        = Form("MI3"),
     production_line: str    = Form(""),
+    mp1_counts:  str        = Form(""),
     conf:        str        = Form("0.4"),
     potato:      str        = Form("0"),
     peas:        str        = Form("0"),
@@ -841,6 +927,22 @@ async def save_result(
         except Exception as e:
             print(f"  ⚠️  client_ts parse error: {e} (raw={client_ts!r}) — ใช้เวลาปัจจุบันแทน")
 
+    is_mp1 = finished_inspection.get() and model_set.upper() == "MP1"
+    mp1_counts_json = None
+    if is_mp1:
+        try:
+            count_values = json.loads(mp1_counts)
+            if not isinstance(count_values, dict) or set(count_values) != set(MP1_INGREDIENTS):
+                raise ValueError()
+            if any(type(value) is not int or value < 0 for value in count_values.values()):
+                raise ValueError()
+        except (ValueError, TypeError):
+            return JSONResponse({"error": "จำนวนวัตถุดิบ MP1 ไม่ถูกต้อง"}, status_code=422)
+        french_bean = count_values["french_bean"]
+        purple_potato = count_values["purple_potato"]
+        total = sum(count_values.values())
+        mp1_counts_json = json.dumps(count_values)
+
     uploaded_name = (file.filename or "image.jpg").replace("\\", "/").rsplit("/", 1)[-1]
     raw_basename, extension = os.path.splitext(uploaded_name)
     basename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", raw_basename)[:40] or "image"
@@ -942,14 +1044,14 @@ async def save_result(
                  lowconf_sweetpotato, lowconf_apple, lowconf_purple_potato, lowconf_red_rice,
                  err_potato, err_peas, err_carrot, err_french_bean, err_barley,
                  err_sweetpotato, err_apple, err_purple_potato, err_red_rice,
-                 production_line)
+                 production_line{", mp1_counts" if is_mp1 else ""})
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?,
                     ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?,
                     ?, ?, ?, ?, ?, ?, ?, ?, ?,
-                    ?)
+                    ?{", ?" if is_mp1 else ""})
         """, (
             str(ts_db),
             view_mode,
@@ -989,6 +1091,7 @@ async def save_result(
             err_vals["err_french_bean"], err_vals["err_barley"], err_vals["err_sweetpotato"],
             err_vals["err_apple"], err_vals["err_purple_potato"], err_vals["err_red_rice"],
             production_line_val,
+            *((mp1_counts_json,) if is_mp1 else ()),
         ))
           conn.commit()
           conn.close()
@@ -1030,7 +1133,7 @@ def get_history(limit: int = 100, offset: int = 0):
                 lowconf_sweetpotato, lowconf_apple, lowconf_purple_potato, lowconf_red_rice,
                 err_potato, err_peas, err_carrot, err_french_bean, err_barley,
                 err_sweetpotato, err_apple, err_purple_potato, err_red_rice,
-                production_line
+                production_line{", mp1_counts" if finished_inspection.get() else ""}
             FROM {DB_TABLE}
             ORDER BY id DESC
             LIMIT ? OFFSET ?
@@ -1102,6 +1205,8 @@ def get_history(limit: int = 100, offset: int = 0):
             "err_purple_potato": r["err_purple_potato"] or 0,
             "err_red_rice":      r["err_red_rice"]      or 0,
             "production_line":   r["production_line"]   or "",
+            **({"mp1_counts": json.loads(r["mp1_counts"])}
+               if finished_inspection.get() and r["mp1_counts"] else {}),
         }
         for r in rows
     ]
@@ -2015,6 +2120,11 @@ async def update_history(request: Request):
 
 @inspection_api.get("/api/models")
 def get_models():
+    if finished_inspection.get():
+        return {
+            code: _finished_model_status(code, ingredients)
+            for code, ingredients in FINISHED_MODEL_SETS.items()
+        }
     return {
         name: "loaded" if name in models
         else ("loading" if not _model_ready[name].is_set() else "failed")
@@ -2022,8 +2132,30 @@ def get_models():
     }
 
 
+def _finished_model_status(code, ingredients):
+    if code in finished_model_ready:
+        if code in finished_models:
+            return "loaded"
+        return "failed" if finished_model_ready[code].is_set() else "loading"
+    if code == "MP1":
+        return "failed"
+    if all(name in models for name in ingredients):
+        return "loaded"
+    return "loading" if any(not _model_ready[name].is_set() for name in ingredients) else "failed"
+
+
 @inspection_api.get("/api/model_sets")
 def get_model_sets():
+    if finished_inspection.get():
+        return {
+            code: {
+                "models": [code] if ingredients else [],
+                "loaded": [code] if ingredients and _finished_model_status(code, ingredients) == "loaded" else [],
+                "loading": [code] if ingredients and _finished_model_status(code, ingredients) == "loading" else [],
+                "count": int(bool(ingredients)),
+            }
+            for code, ingredients in FINISHED_MODEL_SETS.items()
+        }
     return {
         set_name: {
             "models": model_list,

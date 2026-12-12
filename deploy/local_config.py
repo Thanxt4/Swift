@@ -94,6 +94,25 @@ MODEL_SETS = {
     "MB1": ["Carrot Model", "Barley Model"],   # MB1: AI auto-count Carrot + Barley จากภาพเดียว (เหมือน MI3/MA2/MJ2/MK2) — ไม่มีเกรด, มีแค่ชั่งน้ำหนักไก่/รวม
 }
 
+MP1_INGREDIENTS = {
+    "french_bean": "French Bean Model",
+    "purple_potato": "PurplePotato Model",
+    "pumpkin": "Pumpkin Model",
+    "brown_rice": "Brown Rice Model",
+}
+
+FINISHED_MODEL_SETS = {
+    code: MODEL_SETS[code] for code in ("MA2", "MB1", "MF1", "MI3", "MJ2", "MK2")
+}
+FINISHED_MODEL_SETS["MP1"] = list(MP1_INGREDIENTS.values())
+
+FINISHED_MODEL_CONFIGS = {
+    **MODEL_CONFIGS,
+    "Pumpkin Model": {"short": "Pumpkin", "color_hex": "#ff9822"},
+    "Brown Rice Model": {"short": "BrownRice", "color_hex": "#b08b57"},
+}
+
+
 def read_model_selection():
     try:
         selection = json.loads(MODEL_SELECTION.read_text(encoding="utf-8"))

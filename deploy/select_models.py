@@ -5,7 +5,7 @@ from tkinter import filedialog, messagebox, ttk
 from local_config import (
     MODEL_CONFIGS,
     MODEL_EXTENSIONS,
-    MODEL_SETS,
+    FINISHED_MODEL_SETS,
     PROJECT_ROOT,
     read_model_selection,
     save_model_selection,
@@ -22,7 +22,7 @@ def main():
         messagebox.showerror("Swift QC", f"อ่านไฟล์ตั้งค่าโมเดลไม่ได้: {exc}", parent=window)
         saved_paths = {}
 
-    ttk.Label(window, text="เลือกไฟล์ .pt หรือ .onnx สำหรับโมเดลของชุดสินค้าที่จะใช้").grid(
+    ttk.Label(window, text="Finished Product · เลือกไฟล์ .pt หรือ .onnx หนึ่งไฟล์ต่อผลิตภัณฑ์ที่ใช้ AI").grid(
         row=0, column=0, columnspan=3, sticky="w", padx=12, pady=12,
     )
 
@@ -38,11 +38,13 @@ def main():
             path_var.set(path)
 
     fields = {}
-    for row, (name, config) in enumerate(MODEL_CONFIGS.items(), start=1):
-        default_path = config["path"] if Path(config["path"]).is_file() else ""
+    for row, (name, ingredients) in enumerate(FINISHED_MODEL_SETS.items(), start=1):
+        ttk.Label(window, text=name).grid(row=row, column=0, sticky="w", padx=12, pady=3)
+        legacy_paths = {saved_paths.get(key, MODEL_CONFIGS.get(key, {}).get("path", "")) for key in ingredients}
+        default_path = next(iter(legacy_paths)) if len(legacy_paths) == 1 else ""
+        if not Path(default_path).is_file():
+            default_path = ""
         path_var = fields[name] = tk.StringVar(window, value=saved_paths.get(name, default_path))
-        sets = ", ".join(code for code, names in MODEL_SETS.items() if name in names)
-        ttk.Label(window, text=f"{name} ({sets})").grid(row=row, column=0, sticky="w", padx=12, pady=3)
         ttk.Entry(window, textvariable=path_var, width=58).grid(row=row, column=1, sticky="ew")
         ttk.Button(window, text="Browse…", command=lambda var=path_var: browse(var)).grid(
             row=row, column=2, padx=12,
@@ -52,7 +54,7 @@ def main():
 
     def save_and_start():
         nonlocal started
-        selection = {}
+        selection = {key: path for key, path in saved_paths.items() if key not in FINISHED_MODEL_SETS}
         for name, field in fields.items():
             value = field.get().strip().strip('"')
             if not value:
@@ -71,7 +73,7 @@ def main():
         window.destroy()
 
     ttk.Button(window, text="บันทึกและเปิดเซิร์ฟเวอร์", command=save_and_start).grid(
-        row=len(fields) + 1, column=1, sticky="e", pady=12,
+        row=len(FINISHED_MODEL_SETS) + 1, column=1, sticky="e", pady=12,
     )
     window.mainloop()
     return 0 if started else 1
