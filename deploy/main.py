@@ -1,15 +1,26 @@
 """
 QC Inspection System — FastAPI Backend
-รัน: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+รัน: python deploy/main.py (http://127.0.0.1:8080)
 
 ใช้ SQLite (ไม่ต้องติดตั้งอะไรเพิ่ม)
 ไฟล์ DB: ~/QC_Inspection_Results/qc_inspection.db
 """
 from fastapi.staticfiles import StaticFiles
-from fastapi.responses import JSONResponse, FileResponse, StreamingResponse, RedirectResponse
+from fastapi.responses import JSONResponse, FileResponse, StreamingResponse, RedirectResponse, Response
 import auth
-from fastapi import FastAPI, File, UploadFile, Form, Request, Query
-from typing import Optional, List
+from pathlib import Path
+from urllib.parse import quote
+import re
+import asyncio
+from contextvars import ContextVar
+import json
+import subprocess
+import sys
+import tempfile
+from local_config import DB_PATH, MODEL_CONFIGS, MODEL_EXTENSIONS, MODEL_SETS, SAVE_ROOT, read_model_selection
+from fastapi import APIRouter, Depends, FastAPI, File, UploadFile, Form, Request, Query, HTTPException
+from typing import Literal, Optional, List
+from uuid import UUID, uuid4
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.exceptions import RequestValidationError
 import uvicorn
@@ -33,12 +44,21 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 # ─────────────────────────────────────────
 #  SQLITE CONFIG  (ไม่ต้องติดตั้งอะไรเพิ่ม)
 # ─────────────────────────────────────────
-DB_PATH  = r"F:\QC_Inspection_Results\qc_inspection.db"
 DB_TABLE = "inspection_history"
 _db_lock = threading.Lock()
+FINISHED_ROOT = SAVE_ROOT / "finished"
+finished_inspection = ContextVar("finished_inspection", default=False)
+
+
+def inspection_root():
+    return FINISHED_ROOT if finished_inspection.get() else SAVE_ROOT
+
+
+def inspection_db():
+    return FINISHED_ROOT / DB_PATH.name if finished_inspection.get() else DB_PATH
 
 def get_conn() -> sqlite3.Connection:
-    conn = sqlite3.connect(DB_PATH, check_same_thread=False)
+    conn = sqlite3.connect(inspection_db(), check_same_thread=False)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -60,7 +80,7 @@ def _migrate_add_columns(columns: list):
 
 def init_db():
     """สร้างตาราง inspection_history ถ้ายังไม่มี"""
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+    inspection_db().parent.mkdir(parents=True, exist_ok=True)
     with _db_lock:
         conn = get_conn()
         conn.execute(f"""
@@ -104,7 +124,7 @@ def init_db():
         """)
         conn.commit()
         conn.close()
-    print(f"  ✅ DB: SQLite ready → {DB_PATH}")
+    print(f"  ✅ DB: SQLite ready → {inspection_db()}")
     # ── Migration: เพิ่ม column ใหม่ถ้ายังไม่มี (สำหรับ DB เดิม) ──
     _migrate_add_columns([
         ("total_weight", "REAL NULL"),
@@ -164,79 +184,6 @@ LOW_CONF_THRESHOLD = 0.5
 # ─────────────────────────────────────────
 #  MODEL CONFIGS
 # ─────────────────────────────────────────
-MODEL_CONFIGS = {
-    "Potato Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_potato\weights\best.onnx",
-        "color_hex": "#1eecf7",
-        "short":     "Potato",
-    },
-    "Peas Model": {
-        "path":      r"F:\Update_swift\appetite\runs\detect\my_food_model_peas3\weights\best.onnx",
-        "color_hex": "#27ae60",
-        "short":     "Peas",
-    },
-    "Carrot Model": {
-        "path":      r"F:\Update_swift\appetite\runs\detect\my_food_model_carrot1\weights\best.pt",
-        "color_hex": "#ff9422",
-        "short":     "Carrot",
-    },
-    "French Bean Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_MK2-Frenchbean-1\weights\best.onnx",
-        "color_hex": "#00e676",
-        "short":     "FrenchBean",
-    },
-    "French Bean MA2 Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_FrechBean15\weights\best.onnx",
-        "color_hex": "#00e676",
-        "short":     "FrenchBean",
-    },
-    "Barley Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_M1-Barley-new-14\weights\best.onnx",
-        "color_hex": "#f5c518",
-        "short":     "Barley",
-    },
-    "Sweetpotato Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_SweetPotato_MF12\weights\best.onnx",
-        "color_hex": "#ff7043",
-        "short":     "Sweetpotato",
-    },
-    "Apple Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_M1-Apple-32\weights\best.onnx",
-        "color_hex": "#e53935",
-        "short":     "Apple",
-    },
-    "PurplePotato Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_purplepotato4\weights\best.onnx",
-        "color_hex": "#8e44ad",
-        "short":     "PurplePotato",
-    },
-    "PurplePotato MK2 Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_MK2-PurplePotato\weights\best.onnx",
-        "color_hex": "#8e44ad",
-        "short":     "PurplePotato",
-    },
-    "Carrot MJ2 Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_carrot_mj211\weights\best.onnx",
-        "color_hex": "#ff9422",
-        "short":     "Carrot",
-    },
-    "RedRice Model": {
-        "path":      r"F:\Update_swift\appetite\runs\segment\my_food_model_redrice6\weights\best.onnx",
-        "color_hex": "#c0392b",
-        "short":     "RedRice",
-    },
-}
-
-MODEL_SETS = {
-    "MI3": ["Potato Model", "Peas Model", "Carrot Model"],
-    "MA2": ["Carrot Model", "French Bean MA2 Model"],
-    "MF1": ["Barley Model", "Sweetpotato Model", "Apple Model"],
-    "MJ2": ["PurplePotato Model", "Peas Model", "Carrot MJ2 Model"],
-    "MK2": ["RedRice Model", "PurplePotato MK2 Model", "French Bean Model"],
-    "MH1": [],   # ไม่มีการ detect เลย — ถ่ายรูป + กรอกน้ำหนักไก่ / total weight เท่านั้น
-    "MB1": ["Carrot Model", "Barley Model"],   # MB1: AI auto-count Carrot + Barley จากภาพเดียว (เหมือน MI3/MA2/MJ2/MK2) — ไม่มีเกรด, มีแค่ชั่งน้ำหนักไก่/รวม
-}
-
 # ── Raw material map ใช้ร่วมกันระหว่าง export_excel() และ monthly report endpoints ──
 # แต่ละ tuple: (คอลัมน์ count, คอลัมน์ grade) — ชื่อคอลัมน์จริงใน DB_TABLE
 MONTHLY_RAWMAT_MAP = {
@@ -335,14 +282,13 @@ def make_mask_canvas(img_orig: np.ndarray, boxes: list, bgr: tuple, alpha: float
 # ─────────────────────────────────────────
 #  PATHS  (เก็บไฟล์รูปไว้ที่ folder เดิม)
 # ─────────────────────────────────────────
-SAVE_ROOT = r"F:\QC_Inspection_Results"
-for sub in ("images/original", "images/annotated"):
-    os.makedirs(os.path.join(SAVE_ROOT, sub), exist_ok=True)
+for root in (SAVE_ROOT, FINISHED_ROOT):
+    for sub in ("images/original", "images/annotated"):
+        (root / sub).mkdir(parents=True, exist_ok=True)
 
 # ─────────────────────────────────────────
-#  SERVER URL  (เปลี่ยนเป็น IP จริงของเครื่อง server)
+#  URL สำหรับรูปผลตรวจ
 # ─────────────────────────────────────────
-SERVER_URL = "http://172.48.2.68:8080"
 
 def path_to_url(p: str, subfolder: str = None) -> str:
     """แปลง local path → URL สำหรับเข้าถึงจากเครื่องอื่น
@@ -361,7 +307,8 @@ def path_to_url(p: str, subfolder: str = None) -> str:
             return ""
         if not subfolder:
             subfolder = "annotated" if "annot" in p.replace("\\", "/").lower() else "original"
-        return f"{SERVER_URL}/images/{subfolder}/{filename}"
+        prefix = "/finished" if finished_inspection.get() else ""
+        return f"{prefix}/images/{subfolder}/{quote(filename)}"
     except Exception:
         return ""
 
@@ -369,6 +316,8 @@ def path_to_url(p: str, subfolder: str = None) -> str:
 #  FASTAPI  (สร้าง app ก่อน — ย้ายขึ้นมาจาก บรรทัด 276)
 # ─────────────────────────────────────────
 app = FastAPI(title="QC Inspection API")
+inspection_api = APIRouter()
+app.mount("/camera-assets", StaticFiles(directory=Path(__file__).resolve().parent / "camera" / "web"), name="camera-assets")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 app.mount("/images", StaticFiles(directory=os.path.join(SAVE_ROOT, "images")), name="images")
 
@@ -388,6 +337,14 @@ try:
     init_db()
 except Exception as e:
     print(f"  ❌ DB init error: {e}")
+finished_token = finished_inspection.set(True)
+try:
+    init_db()
+except Exception as e:
+    print(f"  ❌ Finished DB init error: {e}")
+finally:
+    finished_inspection.reset(finished_token)
+
 try:
     auth.init_auth(DB_PATH)
 except Exception as e:
@@ -406,16 +363,23 @@ _model_error = {}                                                    # name → 
 MODEL_WAIT_TIMEOUT = 600  # วินาที: เวลารอสูงสุดของ /api/analyze ถ้าโมเดลยังไม่พร้อม
 
 
-def _load_and_warmup(name, cfg):
+def _load_and_warmup(name, path):
     t = time.time()
     try:
-        m = YOLO(cfg["path"])
-        try:
-            dummy = np.zeros((640, 640, 3), dtype=np.uint8)
-            m.predict(source=dummy, conf=0.5, verbose=False)   # warmup 1 ครั้ง
-        except Exception as e:
-            print(f"  ⚠️  warmup failed for {name}: {e}")
-        models[name] = m
+        task = MODEL_CONFIGS[name]["task"] if path.suffix.lower() == ".onnx" else None
+        m = YOLO(str(path), task=task)
+        dummy = np.zeros((640, 640, 3), dtype=np.uint8)
+        labels = m.predict(source=dummy, conf=0.5, verbose=False)[0].names
+        classes = None
+        if len(labels) > 1:
+            expected_label = MODEL_CONFIGS[name]["short"].casefold()
+            classes = [
+                class_id for class_id, label in labels.items()
+                if re.sub(r"[^a-z0-9]", "", label.casefold()) == expected_label
+            ]
+            if not classes:
+                raise ValueError(f"Model has no class matching {MODEL_CONFIGS[name]['short']}")
+        models[name] = (m, classes)
         print(f"  ✅ {name} ready ({time.time() - t:.1f}s)")
     except Exception as e:
         _model_error[name] = str(e)
@@ -428,9 +392,20 @@ def _load_all_models():
     t0 = time.time()
     workers = max(1, int(os.environ.get("QC_LOAD_WORKERS", "4")))
     print(f"Loading + warming up {len(MODEL_CONFIGS)} YOLO models in background ({workers} at a time)…")
+    try:
+        selection = read_model_selection()
+    except (OSError, ValueError) as exc:
+        selection = {}
+        print(f"Cannot read model selection: {exc}")
+
     with ThreadPoolExecutor(max_workers=workers) as ex:
-        for n, c in MODEL_CONFIGS.items():
-            ex.submit(_load_and_warmup, n, c)
+        for name, config in MODEL_CONFIGS.items():
+            path = Path(selection.get(name, config["path"]))
+            if path.suffix.lower() not in MODEL_EXTENSIONS or not path.is_file():
+                _model_error[name] = "Select an existing .pt or .onnx file"
+                _model_ready[name].set()
+                continue
+            ex.submit(_load_and_warmup, name, path)
     print(f"  ⏱  models ready in {time.time() - t0:.1f}s ({len(models)}/{len(MODEL_CONFIGS)})")
 
 
@@ -442,7 +417,6 @@ def _start_model_loading():
 
 async def _wait_models(names) -> None:
     """รอจนโมเดลที่ระบุโหลดเสร็จ (ไม่บล็อก event loop)"""
-    import asyncio
     pending = [n for n in names if n in _model_ready and not _model_ready[n].is_set()]
     if not pending:
         return
@@ -469,7 +443,7 @@ def _iou_boxes(a: dict, b: dict) -> float:
     return inter / union if union > 0 else 0.0
 
 
-@app.post("/api/analyze")
+@inspection_api.post("/api/analyze")
 async def analyze(
     file:          UploadFile = File(...),
     conf:          float      = Form(0.40),
@@ -483,8 +457,13 @@ async def analyze(
 
         # ถ้ายัง warmup ไม่เสร็จ → รอเฉพาะโมเดลของชุดนี้
         await _wait_models(active_models)
-        if not models:
-            return JSONResponse({"error": "No models loaded"}, status_code=500)
+        unavailable = [name for name in active_models if name not in models]
+        if unavailable:
+            return JSONResponse(
+                {"error": f"{model_set}: โมเดลยังไม่พร้อม ({', '.join(unavailable)}) "
+                          "ตรวจสอบไฟล์โมเดลแล้วเปิดเซิร์ฟเวอร์ใหม่"},
+                status_code=503,
+            )
         do_cross_nms  = cross_nms.strip().lower() == "true"
         print(f"  [analyze] model_set={model_set}  active={active_models}  cross_nms={do_cross_nms}  iou={cross_nms_iou}")
 
@@ -511,19 +490,15 @@ async def analyze(
         # ── Phase 1: Parallel inference ──────────────────────────────
         def _infer(m):
             t0  = time.perf_counter()
-            res = models[m].predict(source=img, conf=conf, verbose=False)
+            model, classes = models[m]
+            res = model.predict(source=img, conf=conf, classes=classes, verbose=False)
             ms  = round((time.perf_counter() - t0) * 1000, 1)
             return m, res, ms
 
-        runnable = [m for m in active_models if m in models]
-        for m in active_models:
-            if m not in models:
-                print(f"  ⚠️  {m} not loaded, skipping")
-
         raw_results = {}
-        if runnable:  # ป้องกัน max_workers=0 crash
-            with ThreadPoolExecutor(max_workers=len(runnable)) as ex:
-                futures = {ex.submit(_infer, m): m for m in runnable}
+        if active_models:
+            with ThreadPoolExecutor(max_workers=len(active_models)) as ex:
+                futures = {ex.submit(_infer, m): m for m in active_models}
                 for fut in as_completed(futures):
                     m, res, ms = fut.result()
                     raw_results[m] = (res, ms)
@@ -734,7 +709,7 @@ async def analyze(
 # ──────────────────────────────────────────────────────
 #  /api/save  — POST
 # ──────────────────────────────────────────────────────
-@app.post("/api/save")
+@inspection_api.post("/api/save")
 async def save_result(
     file:        UploadFile = File(...),
     annot_b64:   str        = Form(""),
@@ -866,20 +841,22 @@ async def save_result(
         except Exception as e:
             print(f"  ⚠️  client_ts parse error: {e} (raw={client_ts!r}) — ใช้เวลาปัจจุบันแทน")
 
-    raw_basename = os.path.splitext(file.filename or "image")[0]
-    basename     = raw_basename[:40]
-    orig_ext     = os.path.splitext(file.filename or "image.jpg")[1] or ".jpg"
+    uploaded_name = (file.filename or "image.jpg").replace("\\", "/").rsplit("/", 1)[-1]
+    raw_basename, extension = os.path.splitext(uploaded_name)
+    basename = re.sub(r'[<>:"/\\|?*\x00-\x1f]', "_", raw_basename)[:40] or "image"
+    orig_ext = extension.lower() if extension.lower() in {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif", ".tif", ".tiff"} else ".jpg"
+    file_model_set = re.sub(r"[^a-zA-Z0-9_-]", "_", model_set)[:32]
 
-    orig_path = os.path.join(SAVE_ROOT, "images", "original",
-                             f"{ts}_{model_set}_{basename}_orig{orig_ext}")
+    orig_path = os.path.join(inspection_root(), "images", "original",
+                             f"{ts}_{file_model_set}_{basename}_orig{orig_ext}")
     file_data = await file.read()
     with open(orig_path, "wb") as f:
         f.write(file_data)
 
     annot_path = None
     if annot_b64.strip():
-        annot_path = os.path.join(SAVE_ROOT, "images", "annotated",
-                                  f"{ts}_{model_set}_{basename}_annot.jpg")
+        annot_path = os.path.join(inspection_root(), "images", "annotated",
+                                  f"{ts}_{file_model_set}_{basename}_annot.jpg")
         try:
             with open(annot_path, "wb") as f:
                 f.write(base64.b64decode(annot_b64))
@@ -1024,14 +1001,14 @@ async def save_result(
         "status": "saved",
         "orig":   path_to_url(orig_path, "original"),
         "annot":  path_to_url(annot_path or "", "annotated"),
-        "db":     DB_PATH,
+        "db":     inspection_db(),
     }
 
 
 # ──────────────────────────────────────────────────────
 #  /api/history  — GET
 # ──────────────────────────────────────────────────────
-@app.get("/api/history")
+@inspection_api.get("/api/history")
 def get_history(limit: int = 100, offset: int = 0):
     """ดึง history แบบ paginated — ไม่ส่ง image path"""
     try:
@@ -1130,7 +1107,7 @@ def get_history(limit: int = 100, offset: int = 0):
     ]
 
 
-@app.get("/api/history/detail")
+@inspection_api.get("/api/history/detail")
 def get_history_detail(id: int):
     """ดึง image path เฉพาะ record เดียว — เรียกตอนเปิด popup"""
     try:
@@ -1151,7 +1128,7 @@ def get_history_detail(id: int):
 #    - {id, checked_by}                 → บันทึกชื่อผู้ตรวจสอบ Spec เท่านั้น (ยังไม่ approve)
 #    - {id, approved_by, checked_by?}   → Approve (ต้องมี checked_by อยู่แล้วในระบบ หรือส่งมาพร้อมกัน)
 # ──────────────────────────────────────────────────────
-@app.post("/api/approve")
+@inspection_api.post("/api/approve")
 async def approve_record(request: Request):
     try:
         data = await request.json()
@@ -1218,7 +1195,7 @@ async def approve_record(request: Request):
 # ──────────────────────────────────────────────────────
 #  /api/export_excel  — GET  (สร้าง Excel แบ่งตาม product set)
 # ──────────────────────────────────────────────────────
-@app.get("/api/export_excel")
+@inspection_api.get("/api/export_excel")
 def export_excel(
     year:  Optional[int] = Query(None, description="ปี ค.ศ. เช่น 2026 (ไม่ระบุ = ทุกปี)"),
     month: Optional[int] = Query(None, ge=1, le=12, description="เดือน 1-12 (ไม่ระบุ = ทุกเดือน)"),
@@ -1824,7 +1801,7 @@ def _compute_monthly_report(months: List[str], product: Optional[str]):
 # ──────────────────────────────────────────────────────
 #  /api/monthly_report  — GET  (JSON สำหรับแสดงกราฟในหน้า History & DB)
 # ──────────────────────────────────────────────────────
-@app.get("/api/monthly_report")
+@inspection_api.get("/api/monthly_report")
 def monthly_report(
     months:  str = Query(..., description="รายชื่อเดือนที่จะเปรียบเทียบ คั่นด้วย comma เช่น 2025-01,2025-03,2025-07"),
     product: str = Query("ALL", description="model_set เช่น MI3 หรือ ALL สำหรับทุก product"),
@@ -1841,7 +1818,7 @@ def monthly_report(
 # ──────────────────────────────────────────────────────
 #  /api/monthly_report_excel  — GET  (Excel เปรียบเทียบรายเดือน พร้อมกราฟฝังในตัว)
 # ──────────────────────────────────────────────────────
-@app.get("/api/monthly_report_excel")
+@inspection_api.get("/api/monthly_report_excel")
 def monthly_report_excel(
     months:  str = Query(..., description="รายชื่อเดือนที่จะเปรียบเทียบ คั่นด้วย comma เช่น 2025-01,2025-03,2025-07"),
     product: str = Query("ALL", description="model_set เช่น MI3 หรือ ALL สำหรับทุก product"),
@@ -1959,7 +1936,7 @@ def monthly_report_excel(
 # ──────────────────────────────────────────────────────
 #  /api/history/delete  — POST  (ลบหลาย records พร้อมกัน)
 # ──────────────────────────────────────────────────────
-@app.post("/api/history/delete")
+@inspection_api.post("/api/history/delete")
 async def delete_history(request: Request):
     try:
         data = await request.json()
@@ -1985,7 +1962,7 @@ async def delete_history(request: Request):
     return {"deleted": deleted, "ids": ids}
 
 
-@app.post("/api/history/update")
+@inspection_api.post("/api/history/update")
 async def update_history(request: Request):
     """แก้ไขข้อมูล count และ notes ของ record ใน DB"""
     try:
@@ -2036,7 +2013,7 @@ async def update_history(request: Request):
     return {"status": "updated", "id": record_id, "updated_fields": list(updates.keys())}
 
 
-@app.get("/api/models")
+@inspection_api.get("/api/models")
 def get_models():
     return {
         name: "loaded" if name in models
@@ -2045,7 +2022,7 @@ def get_models():
     }
 
 
-@app.get("/api/model_sets")
+@inspection_api.get("/api/model_sets")
 def get_model_sets():
     return {
         set_name: {
@@ -2065,7 +2042,8 @@ def get_model_sets():
 #   /intermediate  → Dashboard เดิม (combine.html)
 #   /finished      → Finished Product
 # ──────────────────────────────────────────────────────
-_HERE = os.path.dirname(os.path.abspath(__file__))
+_HERE_PATH = Path(__file__).resolve().parent
+_HERE = str(_HERE_PATH)
 
 
 def _html(name: str):
@@ -2090,6 +2068,176 @@ def _page(request: Request, name: str, section: str = None):
         # ไม่มีสิทธิ์ → ส่งกลับไปส่วนของตัวเอง
         return RedirectResponse(url=auth.home_path(user), status_code=303)
     return _html(name)
+
+
+async def use_finished_inspection(request: Request):
+    if not auth.can_access(_current_user(request), "finished"):
+        raise HTTPException(status_code=403, detail="Finished Product access denied")
+    token = finished_inspection.set(True)
+    try:
+        yield
+    finally:
+        finished_inspection.reset(token)
+
+
+app.include_router(inspection_api)
+app.include_router(inspection_api, prefix="/finished", dependencies=[Depends(use_finished_inspection)])
+
+
+@app.get("/finished/images/{group}/{filename}")
+def finished_image(request: Request, group: Literal["original", "annotated"], filename: str):
+    if not auth.can_access(_current_user(request), "finished"):
+        raise HTTPException(status_code=403, detail="Finished Product access denied")
+    if filename in {".", ".."} or re.search(r'[<>:"/\\|?*]', filename):
+        raise HTTPException(status_code=404)
+    folder = FINISHED_ROOT / "images" / group
+    image = (folder / filename).resolve()
+    if image.parent != folder.resolve() or not image.is_file():
+        raise HTTPException(status_code=404)
+    return FileResponse(image, headers={"Cache-Control": "private, no-store"})
+
+
+_camera_lock = threading.Lock()
+_camera_session = None
+
+
+def _camera_user(request: Request):
+    local_hosts = {"127.0.0.1", "localhost", "::1"}
+    if (
+        sys.platform != "win32"
+        or request.client is None
+        or request.client.host not in local_hosts
+        or request.url.hostname not in local_hosts
+    ):
+        raise HTTPException(status_code=404, detail="Local Windows camera unavailable")
+    user = _current_user(request)
+    if not user or not auth.can_access(user, "finished"):
+        raise HTTPException(status_code=403, detail="Camera access denied")
+    if request.method == "POST" and request.headers.get("origin") != str(request.base_url).rstrip("/"):
+        raise HTTPException(status_code=403, detail="Camera access denied")
+    return user
+
+
+def _camera_directory(request: Request, session_id: UUID):
+    user = _camera_user(request)
+    session = _camera_session
+    if session and session[:2] == (session_id, user["username"]):
+        return session[2]
+    return None
+
+
+@app.get("/api/camera/{session_id}/preview")
+def camera_preview(request: Request, session_id: UUID):
+    directory = _camera_directory(request, session_id)
+    if directory:
+        try:
+            image = (directory / "preview.jpg").read_bytes()
+            return Response(image, media_type="image/jpeg", headers={"Cache-Control": "no-store"})
+        except FileNotFoundError:
+            pass
+    return Response(status_code=204, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/camera/{session_id}/command")
+def camera_command(request: Request, session_id: UUID, action: Literal["capture", "settings"]):
+    directory = _camera_directory(request, session_id)
+    if directory:
+        try:
+            (directory / action).touch()
+            return Response(status_code=204)
+        except FileNotFoundError:
+            pass
+    raise HTTPException(status_code=404, detail="Camera session closed")
+
+
+@app.post("/api/camera/{session_id}/tuning")
+async def camera_tuning(
+    request: Request,
+    session_id: UUID,
+    action: Literal["read", "sync", "set", "auto", "video", "load", "save", "tone", "driver"],
+    fields: dict[str, str | float | bool | None],
+):
+    directory = _camera_directory(request, session_id)
+    if directory is None:
+        raise HTTPException(status_code=404, detail="ปิดกล้องแล้ว")
+
+    request_id = uuid4().hex
+    job = directory / f"tuning-request-{request_id}.json"
+    response = directory / f"tuning-response-{request_id}.json"
+    pending = job.with_suffix(".tmp")
+    try:
+        pending.write_text(json.dumps({"action": action, "fields": fields}, allow_nan=False), encoding="utf-8")
+        pending.replace(job)
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            try:
+                result = json.loads(response.read_text(encoding="utf-8"))
+            except FileNotFoundError:
+                if not directory.is_dir():
+                    raise HTTPException(status_code=404, detail="ปิดกล้องแล้ว")
+                if await request.is_disconnected():
+                    return Response(status_code=204)
+                await asyncio.sleep(0.05)
+            else:
+                return JSONResponse(result, status_code=422 if "error" in result else 200)
+        raise HTTPException(status_code=504, detail="กล้องยังไม่ตอบกลับ ลองอ่านค่าจากกล้องอีกครั้ง")
+    except FileNotFoundError:
+        raise HTTPException(status_code=404, detail="ปิดกล้องแล้ว")
+    except ValueError:
+        raise HTTPException(status_code=422, detail="ค่าตั้งกล้องไม่ถูกต้อง")
+    finally:
+        pending.unlink(missing_ok=True)
+        job.unlink(missing_ok=True)
+        response.unlink(missing_ok=True)
+
+
+@app.post("/api/camera/capture")
+async def capture_local_camera(request: Request, session_id: UUID, full_frame: bool = False):
+    global _camera_session
+    user = _camera_user(request)
+    if not _camera_lock.acquire(blocking=False):
+        return JSONResponse({"error": "หน้าต่างกล้องเปิดอยู่แล้ว"}, status_code=409)
+    try:
+        with tempfile.TemporaryDirectory(prefix="camera-", dir=SAVE_ROOT) as temporary:
+            directory = Path(temporary)
+            _camera_session = (session_id, user["username"], directory)
+            output = directory / "capture.jpg"
+            command = [
+                sys.executable, "-B", "-X", "utf8", os.path.join(_HERE, "camera", "capture.py"),
+                str(output), str(SAVE_ROOT / "camera_profiles"),
+            ]
+            if full_frame:
+                command.append("--full-frame")
+            deadline = time.monotonic() + 600
+            worker = subprocess.Popen(
+                command, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
+                encoding="utf-8", errors="replace", creationflags=subprocess.CREATE_NO_WINDOW,
+            )
+            completed = asyncio.create_task(asyncio.to_thread(worker.communicate))
+            try:
+                while not completed.done():
+                    if await request.is_disconnected():
+                        return Response(status_code=204)
+                    if time.monotonic() >= deadline:
+                        return JSONResponse({"error": "หมดเวลารอการถ่ายภาพ กรุณาเปิดกล้องอีกครั้ง"}, status_code=408)
+                    await asyncio.sleep(0.1)
+            finally:
+                if worker.poll() is None:
+                    worker.kill()
+                _, stderr = await asyncio.shield(completed)
+            if worker.returncode != 0:
+                reason = stderr.strip().splitlines()
+                message = reason[-1] if reason else "เปิดหน้าต่างกล้องไม่สำเร็จ"
+                return JSONResponse({"error": message}, status_code=503)
+            if not output.is_file():
+                return Response(status_code=204)
+            return Response(output.read_bytes(), media_type="image/jpeg")
+    except OSError as exc:
+        print(f"Camera capture failed: {exc}")
+        return JSONResponse({"error": "เปิดหน้าต่างกล้องไม่สำเร็จ"}, status_code=503)
+    finally:
+        _camera_session = None
+        _camera_lock.release()
 
 
 @app.get("/logo.png")
@@ -2171,7 +2319,7 @@ if __name__ == "__main__":
     # (รอบแรกตอนรัน main.py, รอบสองใน worker ของ reload) → เปิด server ช้าเป็นเท่าตัว
     # ถ้าต้องการ auto-reload ตอนแก้โค้ด: ตั้ง QC_RELOAD=1 ก่อนรัน
     _reload = os.environ.get("QC_RELOAD") == "1"
-    _opts = dict(host="0.0.0.0", port=8080,
+    _opts = dict(host=os.environ.get("QC_HOST", "127.0.0.1"), port=8080,
                  timeout_keep_alive=120, limit_max_requests=None,
                  h11_max_incomplete_event_size=104857600)  # 100MB
     if _reload:

@@ -8,25 +8,26 @@ manage_users.py — จัดการ user สำหรับหน้า Login
   python manage_users.py passwd intermediate-product newpassword
   python manage_users.py delete somchai
 
-ใช้ DB เดียวกับ main.py (ค่าเริ่มต้น F:\\QC_Inspection_Results\\qc_inspection.db)
+ใช้ DB เดียวกับ main.py ในโฟลเดอร์ data (หรือตาม QC_DATA_DIR)
 เปลี่ยนได้ด้วย --db <path>
 """
 import argparse
+from getpass import getpass
 import auth
 
-DEFAULT_DB = r"F:\QC_Inspection_Results\qc_inspection.db"
+from local_config import DB_PATH
 
 
 def main():
     p = argparse.ArgumentParser(description="QC Inspection — user management")
-    p.add_argument("--db", default=DEFAULT_DB)
+    p.add_argument("--db", default=DB_PATH)
     sub = p.add_subparsers(dest="cmd", required=True)
 
     sub.add_parser("list")
 
     a = sub.add_parser("add")
     a.add_argument("username")
-    a.add_argument("password")
+    a.add_argument("password", nargs="?")
     a.add_argument("--name", default=None)
     a.add_argument("--role", default="intermediate", choices=list(auth.ROLES))
 
@@ -44,7 +45,7 @@ def main():
         for u in auth.list_users():
             print(f"{u['username']:<20} {u['role']:<13} {u['display_name'] or ''}")
     elif args.cmd == "add":
-        auth.create_user(args.username, args.password, args.name, args.role)
+        auth.create_user(args.username, args.password or getpass("Password: "), args.name, args.role)
         print(f"saved user '{args.username}'")
     elif args.cmd == "passwd":
         users = {u["username"]: u for u in auth.list_users()}
