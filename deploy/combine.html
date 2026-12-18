@@ -160,6 +160,11 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;heigh
 .placeholder:hover .ph-icon{border-color:var(--peas);color:var(--peas)}
 .ph-text{font-size:15px;font-weight:600}
 .ph-sub{font-size:11px;font-family:'JetBrains Mono',monospace}
+#bbox-label-layer{position:absolute;top:0;left:0;z-index:2;transform-origin:top left;pointer-events:none}
+#drop-zone:not(.has-img) #bbox-label-layer{display:none}
+#bbox-label-toggle{width:auto;flex-shrink:0;padding:0 7px;white-space:nowrap}
+#bbox-label-toggle[aria-pressed="true"]{border-color:var(--peas);color:#95e4ab}
+#bbox-label-toggle:disabled{opacity:.45;cursor:default}
 #result-img{display:none;transform-origin:top left;cursor:crosshair;max-width:none;max-height:none;position:relative;z-index:1}
 .proc-ov{position:absolute;inset:0;background:rgba(13,17,23,.87);display:none;align-items:center;justify-content:center;flex-direction:column;gap:18px;z-index:10}
 .proc-ov.on{display:flex}
@@ -253,6 +258,22 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
 .cam-cancel-btn{flex:1;padding:10px;border-radius:7px;border:1px solid var(--border);background:transparent;color:var(--muted);font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:600;cursor:pointer;transition:all .15s}
 .cam-cancel-btn:hover{border-color:var(--save);color:var(--save)}
 #cam-canvas{display:none}
+.pg-extra-heading{padding:7px 12px 4px;border-top:1px solid var(--border);color:var(--muted);font-size:11px}
+#cam-overlay{background:rgb(4 9 16 / 87%);backdrop-filter:blur(6px)}
+#cam-overlay .cam-modal{width:min(1440px,96vw);max-width:96vw;background:#101824;font-family:"Noto Sans Thai","Segoe UI",sans-serif;color-scheme:dark}
+#cam-overlay .cam-body{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,365px);overflow:auto}
+#cam-overlay .cam-feed-wrap{width:100%;min-width:0;aspect-ratio:16 / 9;align-self:start;position:sticky;top:0;overflow:hidden;background:#070d15}
+#cam-overlay #cam-video{width:100%;height:100%;max-height:none;object-fit:contain}
+#cam-overlay .cam-controls{width:auto;min-width:0;padding:12px;gap:10px;background:#0e1722}
+#cam-overlay .camera-card{background:#172332;border:1px solid #2c3d51;border-radius:11px;padding:12px;min-width:0}
+#cam-overlay .cam-ctrl-label{font:700 13px "Noto Sans Thai","Segoe UI",sans-serif;letter-spacing:0;text-transform:none;color:var(--text);margin-bottom:8px}
+#cam-overlay .cam-select,#cam-overlay .roi-field input{border-color:#39506a;background:#111d2a;min-height:34px}
+#cam-overlay .roi-field label{letter-spacing:0;text-transform:none;color:#b7c7d8}
+@media(max-width:760px){
+  #cam-overlay .cam-body{grid-template-columns:minmax(0,1fr)}
+  #cam-overlay .cam-feed-wrap{position:relative}
+  #cam-overlay .cam-controls{border-left:0;border-top:1px solid var(--border)}
+}
 
 /* WEIGHT TAB */
 #tab-weight{flex-direction:column;overflow:auto;background:var(--bg)}
@@ -481,17 +502,21 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
         </div>
         <!-- Model list (shown below dropdown) -->
         <div class="model-list" id="model-list" style="display:none">
-          <button class="model-list-btn active-mi3" id="tab-mi3-btn" onclick="switchModelTab('mi3')">
-            <span class="model-list-name">MI3</span>
-            <span class="model-tab-badge badge-mi3">3</span>
-          </button>
           <button class="model-list-btn" id="tab-MA2-btn" onclick="switchModelTab('MA2')">
             <span class="model-list-name">MA2</span>
             <span class="model-tab-badge badge-MA2">2</span>
           </button>
+          <button class="model-list-btn" id="tab-MB1-btn" onclick="switchModelTab('MB1')">
+            <span class="model-list-name">MB1</span>
+            <span class="model-tab-badge badge-MB1">2</span>
+          </button>
           <button class="model-list-btn" id="tab-MF1-btn" onclick="switchModelTab('MF1')">
             <span class="model-list-name">MF1</span>
             <span class="model-tab-badge badge-MF1">3</span>
+          </button>
+          <button class="model-list-btn active-mi3" id="tab-mi3-btn" onclick="switchModelTab('mi3')">
+            <span class="model-list-name">MI3</span>
+            <span class="model-tab-badge badge-mi3">3</span>
           </button>
           <button class="model-list-btn" id="tab-MJ2-btn" onclick="switchModelTab('MJ2')">
             <span class="model-list-name">MJ2</span>
@@ -501,9 +526,9 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
             <span class="model-list-name">MK2</span>
             <span class="model-tab-badge badge-MK2">3</span>
           </button>
-          <button class="model-list-btn" id="tab-MB1-btn" onclick="switchModelTab('MB1')">
-            <span class="model-list-name">MB1</span>
-            <span class="model-tab-badge badge-MB1">2</span>
+          <button class="model-list-btn" id="tab-MP1M-btn" onclick="switchModelTab('MP1M')">
+            <span class="model-list-name">MP1</span>
+            <span class="model-tab-badge badge-MP1M">0</span>
           </button>
           <button class="model-list-btn" id="tab-MH1-btn" onclick="switchModelTab('MH1')">
             <span class="model-list-name">MH1</span>
@@ -512,10 +537,6 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
           <button class="model-list-btn" id="tab-MF1M-btn" onclick="switchModelTab('MF1M')">
             <span class="model-list-name">MF1(Manual)</span>
             <span class="model-tab-badge badge-MF1M">0</span>
-          </button>
-          <button class="model-list-btn" id="tab-MP1M-btn" onclick="switchModelTab('MP1M')">
-            <span class="model-list-name">MP1</span>
-            <span class="model-tab-badge badge-MP1M">0</span>
           </button>
         </div>
 
@@ -1554,6 +1575,8 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
       <div class="img-toolbar">
         <span class="img-info" id="img-info">No image loaded</span>
         <span class="view-badge bbox" id="vbadge-bbox"> BBOX</span>
+        <button type="button" class="zbtn" id="bbox-label-toggle" aria-label="แสดงชื่อคลาสและค่า confidence"
+                aria-pressed="true" onclick="toggleBBoxLabels()" disabled>Labels: ON</button>
         <span class="view-badge mask" id="vbadge-mask"> MASK</span>
         <span class="view-badge orig" id="vbadge-orig"> ORIGINAL</span>
         <div class="zoom-ctrls">
@@ -1575,6 +1598,7 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
             <div class="ph-sub">JPG · PNG · BMP · TIFF</div>
           </div>
           <img id="result-img" alt="Detection Result"/>
+          <canvas id="bbox-label-layer" aria-hidden="true" hidden></canvas>
         </div>
         <div class="proc-ov" id="proc-ov">
           <div class="spinner"></div>
@@ -1979,10 +2003,10 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
 
 <!-- CAMERA MODAL -->
 <div class="cam-overlay" id="cam-overlay">
-  <div class="cam-modal">
+  <div class="cam-modal" role="dialog" aria-modal="true" aria-labelledby="camera-dialog-title">
     <div class="cam-header">
-      <span class="cam-title">&nbsp;Camera Capture + ROI</span>
-      <button class="cam-close" onclick="closeCamera()">✕</button>
+      <span class="cam-title" id="camera-dialog-title">Camera Capture + ROI</span>
+      <button class="cam-close" type="button" aria-label="ปิดกล้อง" onclick="closeCamera()">✕</button>
     </div>
     <div class="cam-body">
       <div class="cam-feed-wrap" id="cam-feed-wrap">
@@ -1997,19 +2021,19 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
         <canvas id="cam-canvas"></canvas>
       </div>
       <div class="cam-controls">
-        <div>
+        <div class="camera-card">
           <div class="cam-ctrl-label">Camera Device</div>
-          <select class="cam-select" id="cam-device" onchange="switchCamera()"></select>
+          <select class="cam-select" id="cam-device" aria-label="Camera Device" onchange="switchCamera()"></select>
         </div>
-        <div>
+        <div class="camera-card">
           <div class="cam-ctrl-label">ROI Size (px)</div>
           <div class="roi-inputs">
-            <div class="roi-field"><label>Width</label><input type="number" id="roi-w" value="900" min="100" max="9999" oninput="updateROI()"/></div>
-            <div class="roi-field"><label>Height</label><input type="number" id="roi-h" value="850" min="100" max="9999" oninput="updateROI()"/></div>
+            <div class="roi-field"><label for="roi-w">Width</label><input type="number" id="roi-w" value="900" min="100" max="9999" oninput="updateROI()"/></div>
+            <div class="roi-field"><label for="roi-h">Height</label><input type="number" id="roi-h" value="850" min="100" max="9999" oninput="updateROI()"/></div>
           </div>
           <div style="margin-top:6px;font-size:10px;color:var(--muted);font-family:'JetBrains Mono',monospace" id="roi-actual"></div>
         </div>
-        <div>
+        <div class="camera-card">
           <div class="cam-ctrl-label">ROI Preview</div>
           <div class="roi-preview-wrap">
             <span class="roi-preview-empty" id="roi-preview-empty">Capture to preview</span>
@@ -2017,8 +2041,8 @@ tbody td{padding:8px 12px;vertical-align:middle;font-family:'JetBrains Mono',mon
           </div>
           <div style="margin-top:4px;font-size:9px;color:var(--muted);text-align:center;font-family:'JetBrains Mono',monospace" id="roi-size-info"></div>
         </div>
-        <div style="background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:8px">
-          <div style="font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin-bottom:6px">Camera Info</div>
+        <div class="camera-card">
+          <div class="cam-ctrl-label">Camera Info</div>
           <div style="font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--text);line-height:1.8" id="cam-info">–</div>
         </div>
       </div>
@@ -2185,6 +2209,8 @@ let MB1Result      = null;   // ← NEW: Carrot/Barley (AI auto-count, ไม่
 let MH1Result      = null;   // ← NEW: No-detection (capture + weight only) result cache
 let lastResult     = null;
 let zoom           = 1;
+let bboxLabelsVisible = true;
+let displayedBBoxLabels = [];
 let hasResult      = false;
 let inputSource    = 'file';
 let activeModelTab = 'mi3';
@@ -2362,20 +2388,25 @@ function switchViewMode(mode){
   m.className = 'pg-dropdown-menu';
   m.id = 'pg-dropdown-menu';
   m.innerHTML = `
-    <div class="pg-dropdown-item pg-model-item active" id="pg-item-mi3" onclick="selectModelFromDropdown('mi3',event)">
-      <span class="pg-item-name">MI3</span>
-      <span class="pg-item-desc">Potato · Peas · Carrot</span>
-      <span class="model-tab-badge badge-mi3">3</span>
-    </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-ma2" onclick="selectModelFromDropdown('MA2',event)">
       <span class="pg-item-name">MA2</span>
       <span class="pg-item-desc">Carrot · French Bean</span>
       <span class="model-tab-badge badge-MA2">2</span>
     </div>
+    <div class="pg-dropdown-item pg-model-item" id="pg-item-mb1" onclick="selectModelFromDropdown('MB1',event)">
+      <span class="pg-item-name">MB1</span>
+      <span class="pg-item-desc">Carrot · Barley</span>
+      <span class="model-tab-badge badge-MB1">2</span>
+    </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-mf1" onclick="selectModelFromDropdown('MF1',event)">
       <span class="pg-item-name">MF1</span>
       <span class="pg-item-desc">Barley · Sweetpotato · Apple</span>
       <span class="model-tab-badge badge-MF1">3</span>
+    </div>
+    <div class="pg-dropdown-item pg-model-item active" id="pg-item-mi3" onclick="selectModelFromDropdown('mi3',event)">
+      <span class="pg-item-name">MI3</span>
+      <span class="pg-item-desc">Potato · Peas · Carrot</span>
+      <span class="model-tab-badge badge-mi3">3</span>
     </div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-mj2" onclick="selectModelFromDropdown('MJ2',event)">
       <span class="pg-item-name">MJ2</span>
@@ -2387,11 +2418,12 @@ function switchViewMode(mode){
       <span class="pg-item-desc">Red Rice · Purple Potato · French Bean</span>
       <span class="model-tab-badge badge-MK2">3</span>
     </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mb1" onclick="selectModelFromDropdown('MB1',event)">
-      <span class="pg-item-name">MB1</span>
-      <span class="pg-item-desc">Carrot · Barley</span>
-      <span class="model-tab-badge badge-MB1">2</span>
+    <div class="pg-dropdown-item pg-model-item" id="pg-item-mp1m" onclick="selectModelFromDropdown('MP1M',event)">
+      <span class="pg-item-name">MP1</span>
+      <span class="pg-item-desc">French Bean · Purple Potato · Pumpkin · Brown Rice</span>
+      <span class="model-tab-badge badge-MP1M">0</span>
     </div>
+    <div class="pg-extra-heading">โหมดเพิ่มเติม</div>
     <div class="pg-dropdown-item pg-model-item" id="pg-item-mh1" onclick="selectModelFromDropdown('MH1',event)">
       <span class="pg-item-name">MH1</span>
       <span class="pg-item-desc">No Detection — Capture + Weight only</span>
@@ -2401,11 +2433,6 @@ function switchViewMode(mode){
       <span class="pg-item-name">MF1(Manual)</span>
       <span class="pg-item-desc"></span>
       <span class="model-tab-badge badge-MF1M">0</span>
-    </div>
-    <div class="pg-dropdown-item pg-model-item" id="pg-item-mp1m" onclick="selectModelFromDropdown('MP1M',event)">
-      <span class="pg-item-name">MP1</span>
-      <span class="pg-item-desc">French Bean · Purple Potato · Pumpkin · Brown Rice</span>
-      <span class="model-tab-badge badge-MP1M">0</span>
     </div>`;
   document.body.appendChild(m);
 })();
@@ -2865,6 +2892,7 @@ async function processFile(file){
     fd.append('file',          file);
     fd.append('conf',          conf);
     fd.append('model_set',     tabLabel);
+    fd.append('separate_bbox_labels', 'true');
     // ── Cross-class NMS params (backend ที่รองรับจะใช้ค่านี้กรอง overlap ก่อนวาด bbox) ──
     fd.append('cross_nms',     crossNmsEnabled ? 'true' : 'false');
     fd.append('cross_nms_iou', nmsIou.toFixed(2));
@@ -2900,7 +2928,12 @@ async function processFile(file){
     const isMK2 = activeModelTab==='MK2';
     const isMB1 = activeModelTab==='MB1';
 
+    const bboxLabelLayers = new Map();
+    for(const [key, labels] of Object.entries(data.bbox_labels || {})){
+      if(data[key] && labels.length) bboxLabelLayers.set(data[key], labels);
+    }
     const result = {
+      bboxLabelLayers,
       // BBox images — แยก key ตาม model_set เพื่อกัน cross-contamination
       annot_all:          data.annot_all,
       annot_potato:       (!isMA2 && !isMF1 && !isMJ2 && !isMK2 && !isMB1) ? (data.annot_potato      || null) : null,
@@ -3104,7 +3137,7 @@ function applyModelView(){
     document.getElementById('vbadge-mask').style.display = 'inline-flex';
   } else {
     if(bboxB64){
-      showImg('data:image/jpeg;base64,' + bboxB64);
+      showImg('data:image/jpeg;base64,' + bboxB64, lastResult.bboxLabelLayers?.get(bboxB64));
       document.getElementById('vbadge-bbox').style.display = 'inline-flex';
     } else if(lastResult.orig_url){
       // fallback: ภาพต้นฉบับถ้าไม่มี bbox
@@ -3168,7 +3201,39 @@ function updateCountsFromModel(model, r){
   setCountVal('cv-total', r.total);
 }
 
-function showImg(src){
+function drawBBoxLabels(context, labels, scale=1){
+  context.save();
+  context.scale(scale, scale);
+  context.font = 'bold 13px Arial, sans-serif';
+  context.textBaseline = 'alphabetic';
+  context.lineWidth = 3;
+  context.strokeStyle = '#000';
+  for(const [x, y, label, color] of labels){
+    context.fillStyle = color;
+    context.strokeText(label,x,y);
+    context.fillText(label,x,y);
+  }
+  context.restore();
+}
+
+function updateBBoxLabelVisibility(){
+  const toggle = document.getElementById('bbox-label-toggle');
+  const layer = document.getElementById('bbox-label-layer');
+  const available = displayedBBoxLabels.length > 0;
+  toggle.disabled = !available;
+  toggle.setAttribute('aria-pressed', String(bboxLabelsVisible));
+  toggle.textContent = bboxLabelsVisible ? 'Labels: ON' : 'Labels: OFF';
+  layer.hidden = !available || !bboxLabelsVisible;
+}
+
+function toggleBBoxLabels(){
+  bboxLabelsVisible = !bboxLabelsVisible;
+  updateBBoxLabelVisibility();
+}
+
+function showImg(src, labels=[]){
+  displayedBBoxLabels = [];
+  updateBBoxLabelVisibility();
   const imgEl  = document.getElementById('result-img');
   const dropEl = document.getElementById('drop-zone');
   const phEl   = document.getElementById('ph');
@@ -3179,6 +3244,15 @@ function showImg(src){
     imgEl.style.display = 'block';
     dropEl.classList.add('has-img');
     imgEl.style.transform = `scale(${zoom})`;
+    if(labels.length){
+      const layer = document.getElementById('bbox-label-layer');
+      layer.width = imgEl.naturalWidth;
+      layer.height = imgEl.naturalHeight;
+      layer.style.transform = `scale(${zoom})`;
+      drawBBoxLabels(layer.getContext('2d'), labels);
+      displayedBBoxLabels = labels;
+      updateBBoxLabelVisibility();
+    }
   };
   imgEl.onerror = ()=>{ setStatus('❌ Image render failed', 'err'); };
   imgEl.src = src;
@@ -3294,6 +3368,8 @@ async function saveResult(){
   const total_weight = _getW(_totalId[_tabKey]) || '';
 
   // ✅ FIX: บีบอัด annot_b64 ให้เล็กลงก่อนส่ง เพื่อกัน 400 Bad Request จาก body ใหญ่เกิน
+  const savedLabels = bboxLabelsVisible && !useMask && model !== 'No BBox'
+    ? _src.bboxLabelLayers?.get(saveB64) || [] : [];
   async function compressB64(b64, quality=0.70, maxW=1280){
     if(!b64) return '';
     return new Promise(resolve=>{
@@ -3304,7 +3380,9 @@ async function saveResult(){
         const h = Math.round(img.height * scale);
         const c = document.createElement('canvas');
         c.width=w; c.height=h;
-        c.getContext('2d').drawImage(img,0,0,w,h);
+        const context = c.getContext('2d');
+        context.drawImage(img,0,0,w,h);
+        if(savedLabels.length) drawBBoxLabels(context, savedLabels, scale);
         const dataUrl = c.toDataURL('image/jpeg', quality);
         resolve(dataUrl.split(',')[1] || '');
       };
@@ -5253,6 +5331,7 @@ function drawMonthlyGroupedBarChart(canvas, categories, series, yLabel){
 function setZoom(z){
   zoom = Math.max(0.1, Math.min(5, z));
   document.getElementById('result-img').style.transform = `scale(${zoom})`;
+  document.getElementById('bbox-label-layer').style.transform = `scale(${zoom})`;
   document.getElementById('zlbl').textContent = Math.round(zoom*100)+'%';
 }
 function fitZoom(){
@@ -5450,6 +5529,8 @@ function setCountVal(id,v){
   el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash');
 }
 function resetCounts(){
+  displayedBBoxLabels = [];
+  updateBBoxLabelVisibility();
   ['cv-potato','cv-peas','cv-carrot','cv-carrot-MA2','cv-fbean','cv-barley','cv-sweetpotato','cv-apple','cv-purple-potato','cv-carrot-MJ2','cv-carrot-MB1','cv-barley-MB1','cv-total'].forEach(id=>setCountVal(id,'–'));
 }
 function setLoading(on,txt=''){
@@ -5873,12 +5954,13 @@ function updateCamInfo(){
 function updateROI(){
   const video=document.getElementById('cam-video');
   const box=document.getElementById('roi-box');
-  const vW=video.videoWidth||video.clientWidth||1920, vH=video.videoHeight||video.clientHeight||1080;
-  const dW=video.clientWidth||640, dH=video.clientHeight||480;
+  const vW=video.videoWidth||1920, vH=video.videoHeight||1080;
+  const dW=video.clientWidth, dH=video.clientHeight;
+  if(!dW || !dH) return;
   const roiW=Math.min(parseInt(document.getElementById('roi-w').value)||1600,vW);
   const roiH=Math.min(parseInt(document.getElementById('roi-h').value)||1400,vH);
-  const scaleX=dW/vW, scaleY=dH/vH;
-  const dispW=roiW*scaleX, dispH=roiH*scaleY;
+  const scale=Math.min(dW/vW,dH/vH);
+  const dispW=roiW*scale, dispH=roiH*scale;
   const dispX=(dW-dispW)/2, dispY=(dH-dispH)/2;
   box.style.cssText=`left:${dispX}px;top:${dispY}px;width:${dispW}px;height:${dispH}px`;
   document.getElementById('roi-label').textContent=`ROI ${roiW}×${roiH}`;

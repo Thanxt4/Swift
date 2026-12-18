@@ -510,7 +510,7 @@ async def analyze(
     try:
         model_set     = model_set.upper().strip()
         is_finished = finished_inspection.get()
-        separate_labels = is_finished and separate_bbox_labels
+        separate_labels = separate_bbox_labels
         is_mp1 = is_finished and model_set == "MP1"
         configs = FINISHED_MODEL_CONFIGS if is_mp1 else MODEL_CONFIGS
         active_models = (FINISHED_MODEL_SETS if is_finished else MODEL_SETS).get(
