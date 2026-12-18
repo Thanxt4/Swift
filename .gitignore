@@ -14,6 +14,13 @@ runs/
 *.pth
 *.onnx
 *.engine
+!/model/MA2_best.pt
+!/model/MB1_best.pt
+!/model/MF1_best.pt
+!/model/MI3_best.pt
+!/model/MJ2_best.pt
+!/model/MK2_best.pt
+!/model/MP1_best.pt
 
 # อื่น ๆ
 *.db

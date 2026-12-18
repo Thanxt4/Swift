@@ -7,9 +7,9 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r .\deploy\requirements.txt
 ```
 
-เปิด `run-local.cmd` แล้วกด **Browse…** เพื่อเลือกไฟล์ YOLO `.pt` หรือ `.onnx` หนึ่งไฟล์ต่อรหัสผลิตภัณฑ์ใน Finished Product ใช้โมเดลที่มีคลาสครบตามชุดสินค้า รวมถึง MP1 กด **บันทึกและเปิดเซิร์ฟเวอร์** แล้วเข้า [หน้า Login](http://127.0.0.1:8080/login) โปรแกรมจำพาธที่เลือกไว้ใน `data/models.json`
+เปิด `run-local.cmd` แล้วเข้า [หน้า Login](http://127.0.0.1:8080/login) ระบบโหลดโมเดล Finished Product ทั้ง 7 จาก `model/<รหัส>_best.pt` ในโปรเจกต์อัตโนมัติ ถ้าไฟล์ของชุดใดไม่มี ระบบค้นชื่อเดียวกันใน `Downloads/Model` และเปิดหน้าต่าง Browse หากยังหาไฟล์ได้ไม่ครบ
 
-ถ้าจะเปิดเซิร์ฟเวอร์ด้วยไฟล์ที่เลือกไว้แล้ว
+เปิดเซิร์ฟเวอร์โดยตรงได้ด้วยคำสั่งนี้
 
 ```powershell
 .\.venv\Scripts\python.exe -B -X utf8 .\deploy\main.py
@@ -21,7 +21,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe .\deploy\manage_users.py add my-qc --role intermediate
 ```
 
-ข้อมูลและรูปผลตรวจอยู่ใน `data` ตั้ง `QC_DATA_DIR` ได้ถ้าต้องการใช้โฟลเดอร์ข้อมูลอื่น หยุดเซิร์ฟเวอร์ด้วย Ctrl+C ก่อนเปิด `run-local.cmd` เพื่อเปลี่ยนโมเดล
+ข้อมูลและรูปผลตรวจอยู่ใน `data` ตั้ง `QC_DATA_DIR` ได้ถ้าต้องการใช้โฟลเดอร์ข้อมูลอื่น หยุดเซิร์ฟเวอร์ด้วย Ctrl+C ก่อนเปลี่ยนไฟล์โมเดล แล้วเปิดเซิร์ฟเวอร์ใหม่
 
 ## กล้องและประวัติ Finished Product
 

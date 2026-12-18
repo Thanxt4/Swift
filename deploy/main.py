@@ -19,7 +19,7 @@ import sys
 import tempfile
 from local_config import (
     DB_PATH, FINISHED_MODEL_CONFIGS, FINISHED_MODEL_SETS, MODEL_CONFIGS,
-    MODEL_EXTENSIONS, MODEL_SETS, MP1_INGREDIENTS, SAVE_ROOT, read_model_selection,
+    MODEL_EXTENSIONS, MODEL_SETS, MP1_INGREDIENTS, SAVE_ROOT, find_finished_model_files, read_model_selection,
 )
 from fastapi import APIRouter, Depends, FastAPI, File, UploadFile, Form, Request, Query, HTTPException
 from typing import Literal, Optional, List
@@ -372,6 +372,7 @@ PRODUCT_LABEL_ALIASES = {
     "FrenchBean": {"greenbean", "yardlongbean"},
     "PurplePotato": {"purplesweetpotato"},
     "RedRice": {"brownrice"},
+    "Pumpkin": {"punpkin"},
 }
 MODEL_WAIT_TIMEOUT = 600  # วินาที: เวลารอสูงสุดของ /api/analyze ถ้าโมเดลยังไม่พร้อม
 
@@ -461,6 +462,7 @@ def _start_model_loading():
     except (OSError, ValueError) as exc:
         selection = {}
         print(f"Cannot read model selection: {exc}")
+    selection.update(find_finished_model_files())
     finished_model_ready.update({
         code: threading.Event() for code in FINISHED_MODEL_SETS
         if selection.get(code)

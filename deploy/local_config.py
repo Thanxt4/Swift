@@ -113,6 +113,18 @@ FINISHED_MODEL_CONFIGS = {
 }
 
 
+def find_finished_model_files():
+    directories = (PROJECT_ROOT / "model", Path.home() / "Downloads" / "Model")
+    found = {}
+    for code in FINISHED_MODEL_SETS:
+        for directory in directories:
+            model = directory / f"{code}_best.pt"
+            if model.is_file():
+                found[code] = str(model)
+                break
+    return found
+
+
 def read_model_selection():
     try:
         selection = json.loads(MODEL_SELECTION.read_text(encoding="utf-8"))

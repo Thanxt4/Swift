@@ -7,6 +7,7 @@ from local_config import (
     MODEL_EXTENSIONS,
     FINISHED_MODEL_SETS,
     PROJECT_ROOT,
+    find_finished_model_files,
     read_model_selection,
     save_model_selection,
 )
@@ -37,6 +38,7 @@ def main():
         if path:
             path_var.set(path)
 
+    automatic_paths = find_finished_model_files()
     fields = {}
     for row, (name, ingredients) in enumerate(FINISHED_MODEL_SETS.items(), start=1):
         ttk.Label(window, text=name).grid(row=row, column=0, sticky="w", padx=12, pady=3)
@@ -44,11 +46,15 @@ def main():
         default_path = next(iter(legacy_paths)) if len(legacy_paths) == 1 else ""
         if not Path(default_path).is_file():
             default_path = ""
-        path_var = fields[name] = tk.StringVar(window, value=saved_paths.get(name, default_path))
-        ttk.Entry(window, textvariable=path_var, width=58).grid(row=row, column=1, sticky="ew")
-        ttk.Button(window, text="Browse…", command=lambda var=path_var: browse(var)).grid(
-            row=row, column=2, padx=12,
+        path_var = fields[name] = tk.StringVar(window, value=automatic_paths.get(name, saved_paths.get(name, default_path)))
+        automatic = name in automatic_paths
+        ttk.Entry(window, textvariable=path_var, width=58, state="readonly" if automatic else "normal").grid(
+            row=row, column=1, sticky="ew",
         )
+        if not automatic:
+            ttk.Button(window, text="Browse…", command=lambda var=path_var: browse(var)).grid(
+                row=row, column=2, padx=12,
+            )
 
     started = False
 
