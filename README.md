@@ -22,11 +22,11 @@ cd 'C:\Users\wikra\Desktop\Swift'
 .\.venv\Scripts\python.exe -B -X utf8 .\deploy\main.py
 ```
 
-## เข้าใช้งาน Intermediate Product
+## Intermediate Product
 
 เปิด [หน้า Intermediate Product](http://127.0.0.1:8080/intermediate) แล้วเข้าสู่ระบบด้วยบัญชี `intermediate-product` หรือบัญชีที่มีสิทธิ์ Intermediate หากเข้าสู่ระบบด้วยบัญชี Finished ให้กดออกจากระบบก่อนสลับบัญชี
 
-ถ้าจำรหัสผ่านไม่ได้ ให้เปิด PowerShell อีกหน้าต่างที่โฟลเดอร์โปรเจกต์ แล้วสร้างบัญชี `my-qc` สำหรับเครื่องนี้ ระบบจะถามรหัสผ่านใหม่
+ถ้าจำรหัสผ่านไม่ได้ ให้เปิด PowerShell อีกหน้าต่างที่โฟลเดอร์โปรเจกต์ แล้วสร้างบัญชี `my-qc` สำหรับเครื่องนี้ ระบบจะให้ตั้งรหัสผ่าน จากนั้นเข้าสู่ระบบด้วย `my-qc`
 
 ```powershell
 .\.venv\Scripts\python.exe .\deploy\manage_users.py add my-qc --role intermediate
@@ -38,10 +38,20 @@ cd 'C:\Users\wikra\Desktop\Swift'
 
 หลังวิเคราะห์ภาพ ให้กด **Labels ON/OFF** ข้าง **BBOX** เพื่อเปิดปิดชื่อคลาสและค่า confidence กรอบตรวจจับและจำนวนชิ้นยังแสดงตามผลวิเคราะห์เดิม ถ้า Intermediate เรียก API จากเซิร์ฟเวอร์แยก ให้ใช้ backend เวอร์ชันล่าสุดบนเซิร์ฟเวอร์นั้นด้วย
 
-## กล้องและประวัติ Finished Product
+## Finished Product
+
+เปิด [หน้า Finished Product](http://127.0.0.1:8080/finished) แล้วเข้าสู่ระบบด้วยบัญชี `finished-product` หรือบัญชีที่มีสิทธิ์ Finished หากเข้าสู่ระบบด้วยบัญชี Intermediate ให้กดออกจากระบบก่อนสลับบัญชี
+
+ถ้าจำรหัสผ่านไม่ได้ ให้เปิด PowerShell อีกหน้าต่างที่โฟลเดอร์โปรเจกต์ แล้วสร้างบัญชี `my-finished` สำหรับเครื่องนี้ ระบบจะให้ตั้งรหัสผ่าน จากนั้นเข้าสู่ระบบด้วย `my-finished`
+
+```powershell
+.\.venv\Scripts\python.exe .\deploy\manage_users.py add my-finished --role finished
+```
 
 เมื่อเปิดด้วย `run-local.cmd` ระบบจะหาโมเดล Finished ทั้ง 7 จาก `model/<รหัส>_best.pt` ก่อน จากนั้นค้นชื่อเดียวกันใน `Downloads/Model` และเปิดหน้าต่าง Browse หากยังหาไฟล์ได้ไม่ครบ
 
 เลือกชุดโมเดล จากนั้นเลือก **Camera** แล้วกด **OPEN CAMERA** เพื่อเปิดหน้าต่าง **Camera Capture + ROI** บน Windows เครื่องที่ต่อกล้อง ระบบใช้ DirectShow ช่อง `0` ให้ปรับกรอบ ROI และตั้งค่ากล้องหรือโหลด/บันทึกโปรไฟล์ในหน้าต่างเดียวกัน แล้วกด **CAPTURE & ANALYZE**
+
+หลังวิเคราะห์ภาพ ให้กด **Labels ON/OFF** ข้าง **BBOX** เพื่อเปิดปิดชื่อคลาสและค่า confidence โดยกรอบตรวจจับยังแสดงอยู่
 
 ใช้ **SAVE RESULT** และขั้นตอนอนุมัติเพื่อบันทึกผล ประวัติและภาพของ Finished อยู่ใน `data/finished`
